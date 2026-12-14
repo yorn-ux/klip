@@ -1,3 +1,4 @@
+import hashlib
 import os
 import secrets
 import uuid
@@ -24,10 +25,13 @@ from app.schemas.auth import (
     RegisterResponse,
     LoginRequest,
     TokenResponse,
-    VerificationVerify
+    VerificationVerify,
+    ForgotPasswordRequest,
+    ResetPasswordRequest
 )
 from app.services.email import (
     send_locked_email,
+    send_password_reset_email,
     send_restored_email,
     send_verification_email,
     send_welcome_email,
@@ -454,6 +458,53 @@ async def resend_verification(
     background_tasks.add_task(send_verification_email, email, otp, user.full_name)
 
     return {"success": True, "message": "Verification email sent"}
+
+
+def password_fingerprint(user: User) -> str:
+    # Changes with the password, so a used reset link stops working
+    return hashlib.sha256(user.hashed_password.encode()).hexdigest()[:16]
+
+
+@router.post("/forgot-password")
+async def forgot_password(
+    payload: ForgotPasswordRequest,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db)
+):
+    user = db.query(User).filter(User.email == payload.email.lower().strip()).first()
+    if user and user.is_active:
+        token = create_access_token(
+            subject=user.email,
+            expires_delta=timedelta(hours=1),
+            additional_claims={"type": "password_reset", "pw": password_fingerprint(user)}
+        )
+        frontend = os.getenv("FRONTEND_URL", "http://localhost:3000").rstrip("/")
+        link = f"{frontend}/auth/reset-password?token={token}&loop_bypass=1"
+        background_tasks.add_task(send_password_reset_email, user.email, link, user.full_name)
+
+    # Same answer either way, so nobody can test which emails are registered
+    return {"success": True, "message": "If the account exists, a reset link has been sent."}
+
+
+@router.post("/reset-password")
+async def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db)):
+    invalid = HTTPException(status_code=400, detail="This reset link is invalid or has expired.")
+    data = decode_access_token(payload.token)
+    if not data or data.get("type") != "password_reset":
+        raise invalid
+
+    user = db.query(User).filter(User.email == data.get("sub")).first()
+    if not user or not user.is_active or data.get("pw") != password_fingerprint(user):
+        raise invalid
+
+    user.hashed_password = hash_password(payload.new_password)
+    # Receiving the link also proves they own the inbox
+    user.is_verified = True
+    user.verification_code = None
+    user.verification_code_expires = None
+    db.commit()
+
+    return {"success": True, "message": "Password updated. Please sign in."}
 
 
 @router.post("/logout")

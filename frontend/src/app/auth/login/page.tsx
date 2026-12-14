@@ -375,7 +375,7 @@ export default function LoginPage() {
 
                   <div className="flex justify-end">
                     <Link
-                      href="/auth/forgot-password"
+                      href="/auth/recover"
                       className="text-sm text-slate-500 transition-colors hover:text-slate-900"
                     >
                       Forgot password?
