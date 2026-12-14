@@ -1,0 +1,162 @@
+import secrets
+from datetime import timedelta
+
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from pydantic import BaseModel, EmailStr, Field
+from sqlalchemy.orm import Session
+
+from app import email
+from app.config import FRONTEND_URL
+from app.db import get_db
+from app.models import Account, now
+from app.security import current_account, is_admin, make_token, passwords, read_token
+
+router = APIRouter(prefix="/auth", tags=["Auth"])
+
+MAX_ATTEMPTS = 5
+
+
+class EmailIn(BaseModel):
+    email: EmailStr
+
+
+class RegisterIn(EmailIn):
+    name: str = Field(min_length=2, max_length=100)
+    password: str = Field(min_length=8, max_length=100)
+
+
+class LoginIn(EmailIn):
+    password: str = Field(max_length=100)
+
+
+class VerifyIn(EmailIn):
+    code: str = Field(min_length=6, max_length=6)
+
+
+class ResetIn(BaseModel):
+    token: str
+    password: str = Field(min_length=8, max_length=100)
+
+
+def find(db: Session, address: str) -> Account | None:
+    return db.query(Account).filter(Account.email == address.lower()).first()
+
+
+def session_for(account: Account) -> dict:
+    return {"token": make_token(account, "login", timedelta(days=1)), "user": profile(account)}
+
+
+def profile(account: Account) -> dict:
+    return {"email": account.email, "name": account.name, "is_admin": is_admin(account)}
+
+
+def cooling_down(account: Account) -> bool:
+    return bool(account.last_email_at and now() - account.last_email_at < timedelta(seconds=60))
+
+
+def send_code(account: Account, tasks: BackgroundTasks) -> None:
+    account.code = f"{secrets.randbelow(1_000_000):06d}"
+    account.code_expires = now() + timedelta(minutes=30)
+    account.failed_attempts = 0
+    account.last_email_at = now()
+    tasks.add_task(email.send, account.email, "Your Klip code",
+                   f"Your Klip verification code is {account.code}. It expires in 30 minutes.")
+
+
+@router.post("/register")
+def register(body: RegisterIn, tasks: BackgroundTasks, db: Session = Depends(get_db)):
+    account = find(db, body.email)
+    if account and account.is_verified:
+        raise HTTPException(400, "That email already has an account. Sign in or reset your password.")
+    if account and cooling_down(account):
+        raise HTTPException(429, "A code was just sent. Wait a minute and try again.")
+    if not account:
+        account = Account(email=body.email.lower())
+        db.add(account)
+    account.name = body.name.strip()
+    account.password_hash = passwords.hash(body.password)
+    send_code(account, tasks)
+    db.commit()
+    return {"message": "Check your email for the code."}
+
+
+@router.post("/verify")
+def verify(body: VerifyIn, db: Session = Depends(get_db)):
+    account = find(db, body.email)
+    wrong = HTTPException(400, "Wrong or expired code.")
+    if not account or account.is_verified or not account.code:
+        raise wrong
+    if account.failed_attempts >= MAX_ATTEMPTS or account.code_expires < now():
+        raise wrong
+    if not secrets.compare_digest(account.code.encode(), body.code.encode()):
+        account.failed_attempts += 1
+        db.commit()
+        raise wrong
+    account.is_verified = True
+    account.code = None
+    account.failed_attempts = 0
+    db.commit()
+    return session_for(account)
+
+
+@router.post("/resend")
+def resend(body: EmailIn, tasks: BackgroundTasks, db: Session = Depends(get_db)):
+    account = find(db, body.email)
+    if account and not account.is_verified and not cooling_down(account):
+        send_code(account, tasks)
+        db.commit()
+    return {"message": "If the account needs a code, one has been sent."}
+
+
+@router.post("/login")
+def login(body: LoginIn, db: Session = Depends(get_db)):
+    account = find(db, body.email)
+    if account and account.locked_until and account.locked_until > now():
+        raise HTTPException(429, "Too many wrong passwords. Try again in 15 minutes.")
+    if not account or not passwords.verify(body.password, account.password_hash):
+        if account:
+            account.failed_attempts += 1
+            if account.failed_attempts >= MAX_ATTEMPTS:
+                account.locked_until = now() + timedelta(minutes=15)
+                account.failed_attempts = 0
+            db.commit()
+        raise HTTPException(401, "Incorrect email or password.")
+    if account.is_blocked:
+        raise HTTPException(403, "This account is blocked.")
+    if not account.is_verified:
+        raise HTTPException(403, "Email not verified")
+    account.failed_attempts = 0
+    account.locked_until = None
+    db.commit()
+    return session_for(account)
+
+
+@router.post("/forgot")
+def forgot(body: EmailIn, tasks: BackgroundTasks, db: Session = Depends(get_db)):
+    account = find(db, body.email)
+    if account and not account.is_blocked and not cooling_down(account):
+        token = make_token(account, "reset", timedelta(hours=1))
+        account.last_email_at = now()
+        db.commit()
+        tasks.add_task(email.send, account.email, "Reset your Klip password",
+                       f"Set a new password (link expires in 1 hour):\n{FRONTEND_URL}/reset-password?token={token}")
+    return {"message": "If the account exists, a reset link has been sent."}
+
+
+@router.post("/reset")
+def reset(body: ResetIn, db: Session = Depends(get_db)):
+    account = read_token(db, body.token, "reset")
+    if not account:
+        raise HTTPException(400, "This reset link is invalid or has expired.")
+    account.password_hash = passwords.hash(body.password)
+    account.is_verified = True  # the link proves they own the inbox
+    account.code = None
+    account.failed_attempts = 0
+    account.locked_until = None
+    db.commit()
+    return {"message": "Password updated. Please sign in."}
+
+
+@router.get("/me")
+def me(account: Account = Depends(current_account)):
+    return profile(account)
