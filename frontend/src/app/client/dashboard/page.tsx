@@ -110,7 +110,8 @@ export default function InfluencerDashboard() {
             localStorage.setItem('user_role', userData.role?.toLowerCase() || 'influencer');
           } else {
             // Token invalid
-            localStorage.removeItem('access_token');
+            const { clearAccessToken } = require('@/lib/token');
+            clearAccessToken();
             setIsCheckingAuth(false);
             router.replace('/auth/login');
             return;

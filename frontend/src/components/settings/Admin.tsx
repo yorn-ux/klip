@@ -7,7 +7,7 @@ import {
    Plus, Trash2, CheckCircle, AlertCircle
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { getAccessToken } from '@/lib/token';
+import { clearAccessToken, getAccessToken } from '@/lib/token';
 
 // Types
 interface PlatformSettings {
@@ -139,7 +139,7 @@ export default function AdminSettings() {
       ]);
 
        if (platformRes.status === 401 || riskRes.status === 401 || broadcastsRes.status === 401) {
-         localStorage.removeItem('auth_token');
+         clearAccessToken();
          document.cookie = 'access_token=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT';
          router.push('/auth/login');
          throw new Error('Session expired. Please login again.');
@@ -179,7 +179,7 @@ export default function AdminSettings() {
       });
 
       if (response.status === 401) {
-        localStorage.removeItem('auth_token');
+        clearAccessToken();
         router.push('/auth/login');
         throw new Error('Session expired. Please login again.');
       }
@@ -213,7 +213,7 @@ export default function AdminSettings() {
       });
 
       if (response.status === 401) {
-        localStorage.removeItem('auth_token');
+        clearAccessToken();
         router.push('/auth/login');
         throw new Error('Session expired. Please login again.');
       }
@@ -254,7 +254,7 @@ export default function AdminSettings() {
       });
 
       if (response.status === 401) {
-        localStorage.removeItem('auth_token');
+        clearAccessToken();
         router.push('/auth/login');
         throw new Error('Session expired. Please login again.');
       }
@@ -295,7 +295,7 @@ export default function AdminSettings() {
       });
 
       if (response.status === 401) {
-        localStorage.removeItem('auth_token');
+        clearAccessToken();
         router.push('/auth/login');
         throw new Error('Session expired. Please login again.');
       }
@@ -329,7 +329,7 @@ export default function AdminSettings() {
       });
 
       if (response.status === 401) {
-        localStorage.removeItem('auth_token');
+        clearAccessToken();
         router.push('/auth/login');
         throw new Error('Session expired. Please login again.');
       }
@@ -367,7 +367,7 @@ export default function AdminSettings() {
       });
 
       if (response.status === 401) {
-        localStorage.removeItem('auth_token');
+        clearAccessToken();
         router.push('/auth/login');
         throw new Error('Session expired. Please login again.');
       }
@@ -401,7 +401,7 @@ export default function AdminSettings() {
       });
 
       if (response.status === 401) {
-        localStorage.removeItem('auth_token');
+        clearAccessToken();
         router.push('/auth/login');
         throw new Error('Session expired. Please login again.');
       }
@@ -434,7 +434,7 @@ export default function AdminSettings() {
       });
 
       if (response.status === 401) {
-        localStorage.removeItem('auth_token');
+        clearAccessToken();
         router.push('/auth/login');
         throw new Error('Session expired. Please login again.');
       }

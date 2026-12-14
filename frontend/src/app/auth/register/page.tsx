@@ -10,6 +10,7 @@ import {
   Check, X, User, Briefcase
 } from 'lucide-react';
 import { useNotificationStore } from '@/store/useNotificationStore';
+import { saveSession } from '@/lib/token';
 
 // --- Types ---
 type UserRole = 'INFLUENCER' | 'BUSINESS';
@@ -185,8 +186,10 @@ export default function RegistrationPage() {
         showToast("Verification code sent to your email", "success");
       } else {
         if (data.access_token) {
-          localStorage.setItem('access_token', data.access_token);
-          localStorage.setItem('user_role', formData.role.toLowerCase());
+          saveSession(data.access_token, data.expires_in || 3600, {
+            role: formData.role,
+            email: formData.email.toLowerCase().trim(),
+          });
           const dashboardRoute = getDashboardRoute(formData.role);
           router.push(dashboardRoute);
         } else {
@@ -223,8 +226,10 @@ export default function RegistrationPage() {
       if (!res.ok) throw new Error(data.detail || "Verification failed");
 
       if (data.access_token) {
-        localStorage.setItem('access_token', data.access_token);
-        localStorage.setItem('user_role', registrationData?.role || 'influencer');
+        saveSession(data.access_token, data.expires_in || 3600, {
+          ...data.user,
+          role: data.user?.role || registrationData?.role,
+        });
       }
       
       showToast("Email verified successfully!", "success");

@@ -16,7 +16,8 @@ from app.core.security import (
     generate_operator_id,
     create_access_token,
     decode_access_token,
-    send_security_alert
+    send_security_alert,
+    ACCESS_TOKEN_EXPIRE_MINUTES
 )
 from app.schemas.auth import (
     RegisterRequest,
@@ -33,8 +34,9 @@ from app.services.email import (
 )
 
 # Configuration
-ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "root@klip.com")
-ACCESS_TOKEN_EXPIRE_MINUTES = 30
+ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "root@klip.com").lower().strip()
+# Roles a member of the public may choose for themselves
+SELF_SERVICE_ROLES = {AccountRole.INFLUENCER, AccountRole.BUSINESS}
 
 router = APIRouter(tags=["Authentication"])
 
@@ -45,16 +47,11 @@ async def get_current_user(request: Request, db: Session = Depends(get_db)) -> d
         raise HTTPException(status_code=401, detail="Missing or invalid token")
 
     token = auth_header.split(" ")[1]
-    try:
-        payload = decode_access_token(token)
-        email = payload.get("sub")
-
-        exp = payload.get("exp")
-        if exp and datetime.fromtimestamp(exp, tz=timezone.utc) < datetime.now(timezone.utc):
-            raise HTTPException(status_code=401, detail="Token expired")
-
-    except Exception:
+    # Returns None for bad or expired tokens
+    payload = decode_access_token(token)
+    if not payload or payload.get("type") != "access" or not payload.get("sub"):
         raise HTTPException(status_code=401, detail="Token expired or invalid")
+    email = payload["sub"]
 
     user = db.query(User).filter(User.email == email).first()
     if not user:
@@ -62,6 +59,9 @@ async def get_current_user(request: Request, db: Session = Depends(get_db)) -> d
 
     if not user.is_verified:
         raise HTTPException(status_code=403, detail="Email not verified")
+
+    if not user.is_active:
+        raise HTTPException(status_code=403, detail="Account locked. Please contact support.")
 
     return {
         "id": user.id,
@@ -183,26 +183,40 @@ async def register(
     email_lowered = payload.email.lower().strip()
     is_root_admin = (email_lowered == ADMIN_EMAIL)
 
-    is_privileged_enroller = False
-    enroller_identity = "self_enroll"
-    auth_header = request.headers.get("Authorization")
+    try:
+        requested_role = AccountRole(payload.role.lower().strip())
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid role.")
 
+    # A signed-in admin or business may enroll other people
+    enroller = None
+    auth_header = request.headers.get("Authorization")
     if auth_header and auth_header.startswith("Bearer "):
-        try:
-            token = auth_header.split(" ")[1]
-            token_data = decode_access_token(token)
-            req_email = token_data.get("sub")
-            enroller = db.query(User).filter(User.email == req_email).first()
-            if enroller and (req_email == ADMIN_EMAIL or enroller.role.value in ["ADMIN", "BUSINESS"]):
-                is_privileged_enroller = True
-                enroller_identity = req_email
-        except:
-            pass
+        token_data = decode_access_token(auth_header.split(" ")[1])
+        if token_data and token_data.get("type") == "access":
+            candidate = db.query(User).filter(User.email == token_data.get("sub")).first()
+            if (
+                candidate and candidate.is_active and candidate.is_verified
+                and candidate.role in (AccountRole.ADMIN, AccountRole.BUSINESS)
+            ):
+                enroller = candidate
+
+    is_admin_enroller = bool(enroller and enroller.role == AccountRole.ADMIN)
+    is_privileged_enroller = enroller is not None
+    enroller_identity = enroller.email if enroller else "self_enroll"
+
+    if is_root_admin:
+        # The root admin must still prove they own the inbox
+        requested_role = AccountRole.ADMIN
+    elif not is_admin_enroller:
+        allowed = {AccountRole.INFLUENCER} if enroller else SELF_SERVICE_ROLES
+        if requested_role not in allowed:
+            raise HTTPException(status_code=403, detail="You are not allowed to assign that role.")
 
     existing_user = db.query(User).filter(User.email == email_lowered).first()
     if existing_user:
-        if is_privileged_enroller:
-            existing_user.role = AccountRole(payload.role.lower())
+        if is_admin_enroller:
+            existing_user.role = requested_role
             existing_user.is_verified = True
             db.commit()
 
@@ -210,25 +224,20 @@ async def register(
                 db=db,
                 operator_id=existing_user.operator_id,
                 title="Account Updated",
-                message=f"Your role has been updated to {payload.role}",
+                message=f"Your role has been updated to {requested_role.value}",
                 priority="LOW",
                 category="account"
             )
 
-            token = create_access_token(
-                subject=existing_user.email,
-                expires_delta=timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
-            )
-
+            # No token: an admin must never receive another user's session
             return {
                 "success": True,
                 "operator_id": existing_user.operator_id,
-                "access_token": token,
                 "detail": "Identity updated."
             }
         raise HTTPException(status_code=400, detail="Identity already registered.")
 
-    should_bypass = True if (is_root_admin or is_privileged_enroller) else False
+    should_bypass = is_privileged_enroller
     op_id = generate_operator_id()
     otp = "".join([str(secrets.randbelow(10)) for _ in range(6)]) if not should_bypass else None
 
@@ -237,7 +246,7 @@ async def register(
         full_name=payload.full_name,
         hashed_password=hash_password(payload.password),
         operator_id=op_id,
-        role=AccountRole(payload.role.lower()),
+        role=requested_role,
         is_active=True,
         is_verified=should_bypass,
         verification_code=otp,
@@ -269,14 +278,9 @@ async def register(
             }
         else:
             background_tasks.add_task(send_welcome_email, email_lowered, payload.full_name)
-            token = create_access_token(
-                subject=new_user.email,
-                expires_delta=timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
-            )
             return {
                 "success": True,
                 "operator_id": op_id,
-                "access_token": token,
                 "requires_verification": False
             }
     except Exception as e:
@@ -374,21 +378,20 @@ async def verify_email(
         raise HTTPException(status_code=404, detail="Identity not found.")
 
     if user.is_verified:
-        token = create_access_token(
-            subject=user.email,
-            expires_delta=timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
-        )
+        # No token here: knowing an email address must not log anyone in
         return {
             "success": True,
-            "detail": "Already verified.",
-            "access_token": token,
+            "detail": "Already verified. Please sign in.",
             "operator_id": user.operator_id
         }
 
     if not user.verification_code or user.verification_code != payload.code:
         raise HTTPException(status_code=400, detail="Invalid verification code.")
 
-    if user.verification_code_expires and user.verification_code_expires < datetime.now(timezone.utc):
+    expires = user.verification_code_expires
+    if expires and expires.tzinfo is None:  # SQLite drops the timezone
+        expires = expires.replace(tzinfo=timezone.utc)
+    if expires and expires < datetime.now(timezone.utc):
         raise HTTPException(status_code=400, detail="Verification code expired. Please request a new one.")
 
     user.is_verified = True
@@ -416,7 +419,13 @@ async def verify_email(
         "success": True,
         "operator_id": user.operator_id,
         "access_token": token,
-        "expires_in": ACCESS_TOKEN_EXPIRE_MINUTES * 60
+        "expires_in": ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        "user": {
+            "email": user.email,
+            "full_name": user.full_name,
+            "role": user.role.value if hasattr(user.role, 'value') else user.role,
+            "operator_id": user.operator_id
+        }
     }
 
 
@@ -459,7 +468,7 @@ async def lock_account(
     db: Session = Depends(get_db)
 ):
     payload = decode_access_token(token)
-    if not payload or "sub" not in payload:
+    if not payload or "sub" not in payload or payload.get("type") != "security_lock":
         raise HTTPException(status_code=400, detail="Invalid token.")
 
     user = db.query(User).filter(User.email == payload["sub"]).first()
@@ -519,7 +528,7 @@ async def lock_account_get(
     db: Session = Depends(get_db)
 ):
     payload = decode_access_token(token)
-    if not payload or "sub" not in payload:
+    if not payload or "sub" not in payload or payload.get("type") != "security_lock":
         raise HTTPException(status_code=400, detail="Invalid or expired token.")
 
     user = db.query(User).filter(User.email == payload["sub"]).first()

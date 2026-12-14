@@ -28,6 +28,7 @@ import { ThemeProvider } from 'next-themes';
 import GlobalToast from '@/components/GlobalToast';
 import NotificationBell from '@/components/NotificationBell';
 import { useNotificationStore } from '@/store/useNotificationStore';
+import { clearAccessToken } from '@/lib/token';
 import './globals.css';
 
 /* =========================
@@ -159,20 +160,10 @@ function LayoutContent({ children }: { children: React.ReactNode }) {
                        pathname === '/';
 
   const handleLogout = useCallback(() => {
-    // Clear localStorage
-    localStorage.removeItem('access_token');
-    localStorage.removeItem('user_role');
-    localStorage.removeItem('user_email');
-    localStorage.removeItem('user_name');
-    localStorage.removeItem('klip_user');
-    localStorage.removeItem('auth_token');
+    clearAccessToken();
     
     // Clear sessionStorage
     sessionStorage.clear();
-    
-    // Clear cookies
-    document.cookie = "access_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 UTC;";
-    document.cookie = "user_role=; path=/; expires=Thu, 01 Jan 1970 00:00:00 UTC;";
     
     setCurrentUser(null);
     showToast('You have been signed out', 'success');
@@ -191,12 +182,14 @@ function LayoutContent({ children }: { children: React.ReactNode }) {
       
       if (response.ok) {
         const userData = await response.json();
-        return userData;
+        return { userData, rejected: false };
       }
-      return null;
+      // Only these mean the session itself is no good
+      return { userData: null, rejected: [401, 403, 404].includes(response.status) };
     } catch (error) {
+      // Network error or sleeping server: keep the session
       console.error('Failed to fetch user data:', error);
-      return null;
+      return { userData: null, rejected: false };
     }
   }, []);
 
@@ -232,12 +225,13 @@ function LayoutContent({ children }: { children: React.ReactNode }) {
 
       try {
         // Fetch fresh user data from API
-        const userData = await fetchUserData(token);
+        const { userData, rejected } = await fetchUserData(token);
         
         if (!userData) {
-          // Token invalid or expired
-          localStorage.removeItem('access_token');
-          router.replace('/auth/login');
+          if (rejected) {
+            clearAccessToken();
+            router.replace('/auth/login');
+          }
           setIsInitializing(false);
           return;
         }
@@ -277,7 +271,7 @@ function LayoutContent({ children }: { children: React.ReactNode }) {
         
       } catch (error) {
         console.error('Failed to parse user data:', error);
-        localStorage.removeItem('access_token');
+        clearAccessToken();
         router.replace('/auth/login');
       } finally {
         setIsInitializing(false);
