@@ -62,7 +62,7 @@ class Dispute(Base):
     counterparty_id = Column(String, ForeignKey("users.operator_id", ondelete="CASCADE"), nullable=False, index=True)
     
     # Admin assignment
-    assigned_admin = Column(String, ForeignKey("users.operator_id"), nullable=True, index=True)
+    assigned_admin = Column(String, ForeignKey("users.operator_id"), nullable=True)
     
     # Vault reference
     vault_id = Column(String, ForeignKey("vaults.id", ondelete="SET NULL"), nullable=True, index=True)
