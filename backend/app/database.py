@@ -23,6 +23,10 @@ if DATABASE_URL:
     else:
         SQLALCHEMY_DATABASE_URL = cleaned_url
 
+    # Name the driver we install: SQLAlchemy 2.1 otherwise expects psycopg 3
+    if SQLALCHEMY_DATABASE_URL.startswith("postgresql://"):
+        SQLALCHEMY_DATABASE_URL = SQLALCHEMY_DATABASE_URL.replace("postgresql://", "postgresql+psycopg2://", 1)
+
     # Parse connection for logging (without password)
     safe_url = SQLALCHEMY_DATABASE_URL.split('@')[-1] if '@' in SQLALCHEMY_DATABASE_URL else SQLALCHEMY_DATABASE_URL
     logger.info(f"🔌 Connecting to database: {safe_url}")
