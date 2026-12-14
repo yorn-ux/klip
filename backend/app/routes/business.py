@@ -10,7 +10,7 @@ from ..database import get_db
 from ..models.business import ApiKey
 from ..models.settings import BusinessMetadata, UserSettings
 from ..models.wallet import Transaction as TxModel, TransactionStatus 
-from ..models.user import User
+from ..models.user import AccountRole, User
 from ..schemas.business import (
     KeyCreate, KeyResponse, NewKeyResponse, 
     TeamMemberResponse, AnalyticsResponse, RegionalData,
@@ -331,6 +331,16 @@ async def resend_invitation(
     
     raise HTTPException(status_code=404, detail="Invitation not found")
 
+def require_team_manager(current_user: dict, member: User) -> bool:
+    """Only admins, or the business that enrolled the member. Returns True for admins."""
+    role = (current_user.get("role") or "").lower()
+    if role == "admin":
+        return True
+    if role != "business" or member.enrolled_by != current_user.get("email"):
+        raise HTTPException(status_code=403, detail="You cannot manage this user")
+    return False
+
+
 @router.delete("/team/{member_id}", response_model=SuccessResponse)
 async def remove_team_member(
     member_id: str,
@@ -351,6 +361,8 @@ async def remove_team_member(
     
     if not team_member:
         raise HTTPException(status_code=404, detail="Team member not found")
+    
+    require_team_manager(current_user, team_member)
     
     # Remove enrollment
     team_member.enrolled_by = None
@@ -389,8 +401,18 @@ async def update_team_member_role(
     if not team_member:
         raise HTTPException(status_code=404, detail="Team member not found")
     
+    is_admin = require_team_manager(current_user, team_member)
+    if member_id == user_id:
+        raise HTTPException(status_code=400, detail="Cannot change your own role")
+    try:
+        new_role = AccountRole(role.lower())
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid role")
+    if not is_admin and new_role != AccountRole.INFLUENCER:
+        raise HTTPException(status_code=403, detail="Only an admin can assign that role")
+    
     # Update role
-    team_member.role = role
+    team_member.role = new_role
     
     # Update active status if provided
     if is_active is not None:

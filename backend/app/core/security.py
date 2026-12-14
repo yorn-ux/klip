@@ -4,11 +4,35 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional, Union, Any, Dict
 from jose import jwt, JWTError
 from passlib.context import CryptContext
+from app.config import settings
 
 # --- CONFIGURATION ---
-SECRET_KEY = os.getenv("SECRET_KEY", "AETHEL_ENCLAVE_SYSTEM_SECRET_KEY_2026") 
+_PUBLIC_DEFAULT_KEYS = {
+    "AETHEL_ENCLAVE_SYSTEM_SECRET_KEY_2026",
+    "your-secret-key-change-in-production",
+}
+
+def _load_secret_key() -> str:
+    """Never sign tokens with a key that is visible in the source code."""
+    key = os.getenv("SECRET_KEY") or settings.SECRET_KEY
+    if key and key not in _PUBLIC_DEFAULT_KEYS:
+        return key
+
+    environment = os.getenv("ENVIRONMENT") or (
+        settings.ENVIRONMENT if "ENVIRONMENT" in settings.model_fields_set else "production"
+    )
+    if environment.lower() == "development":
+        # Random per process: sessions reset on restart, which is fine locally
+        return secrets.token_hex(32)
+
+    raise RuntimeError(
+        "SECRET_KEY is not set. Set it to a long random value, e.g. "
+        "python -c \"import secrets; print(secrets.token_hex(32))\""
+    )
+
+SECRET_KEY = _load_secret_key()
 ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24  # 1 Day session (fallback)
+ACCESS_TOKEN_EXPIRE_MINUTES = settings.ACCESS_TOKEN_EXPIRE_MINUTES  # 1 day by default
 SECURITY_TOKEN_EXPIRE_HOURS = 2        # Lockout links expire in 2 hours
 
 pwd_context = CryptContext(

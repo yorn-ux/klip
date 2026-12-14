@@ -1,5 +1,6 @@
 'use client';
 
+import { clearAccessToken } from '@/lib/token';
 import { useState, useEffect, useCallback } from 'react';
 import { 
   ArrowUpRight, ArrowDownLeft, RefreshCcw, Smartphone, 
@@ -49,7 +50,7 @@ const authenticatedFetch = async (endpoint: string, options: RequestInit = {}) =
     const response = await fetch(`${baseUrl}${endpoint}`, { ...options, headers });
     
     if (response.status === 401 && typeof window !== 'undefined') {
-      localStorage.removeItem('access_token');
+      clearAccessToken();
       localStorage.removeItem('user_role');
       localStorage.removeItem('klip_user');
       window.location.href = '/auth/login?reason=expired';

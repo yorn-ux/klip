@@ -1,12 +1,8 @@
 # create_admin_neon.py
 import os
 
-# REPLACE THIS WITH YOUR ACTUAL NEON DATABASE URL
-# Get it from: Neon Dashboard -> Connection Details -> Connection string
-DATABASE_URL="postgresql://neondb_owner:npg_cM56yZwourVh@ep-summer-field-anxsa5jh-pooler.c-6.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
-
-
-os.environ['DATABASE_URL'] = DATABASE_URL
+# Set these in your shell before running. Never write them into this file.
+DATABASE_URL = os.environ["DATABASE_URL"]
 
 import psycopg2
 from app.core.security import hash_password
@@ -15,8 +11,8 @@ def create_admin():
     conn = psycopg2.connect(DATABASE_URL)
     cur = conn.cursor()
     
-    admin_email = "root@klip.com"
-    admin_password = "Admin123!"
+    admin_email = os.getenv("ADMIN_EMAIL", "root@klip.com").lower().strip()
+    admin_password = os.environ["ADMIN_PASSWORD"]
     hashed_pw = hash_password(admin_password)
     
     # Delete existing

@@ -8,6 +8,7 @@ import {
   ShieldCheck, AlertCircle, 
 } from 'lucide-react';
 import { useNotificationStore } from '@/store/useNotificationStore';
+import { accessTokenRemainingSeconds, clearAccessToken, getAccessToken, saveSession } from '@/lib/token';
 
 // Role-based dashboard routing
 const getDashboardRoute = (role: string): string => {
@@ -15,13 +16,6 @@ const getDashboardRoute = (role: string): string => {
   if (roleLower === 'admin') return '/admin/dashboard';
   if (roleLower === 'business') return '/business/dashboard';
   return '/client/dashboard';
-};
-
-// Helper to set cookies (for middleware)
-const setCookie = (name: string, value: string, hours: number = 1) => {
-  const expires = new Date();
-  expires.setTime(expires.getTime() + hours * 60 * 60 * 1000);
-  document.cookie = `${name}=${value}; path=/; expires=${expires.toUTCString()}; SameSite=Lax`;
 };
 
 interface VerificationData {
@@ -53,13 +47,24 @@ export default function LoginPage() {
 
   // CHECK IF ALREADY LOGGED IN
   useEffect(() => {
-    const token = localStorage.getItem('access_token');
+    const token = getAccessToken();
     const userRole = localStorage.getItem('user_role');
+    const remaining = accessTokenRemainingSeconds();
     
-    if (token && userRole && !isRedirecting) {
+    if (token && userRole && remaining > 0 && !isRedirecting) {
+      // Re-create the cookies in case they were lost, or proxy.ts bounces us back
+      saveSession(token, remaining, {
+        role: userRole,
+        email: localStorage.getItem('user_email') || '',
+        full_name: localStorage.getItem('user_name') || '',
+        operator_id: localStorage.getItem('user_operator_id') || '',
+      });
       setIsRedirecting(true);
       const dashboardRoute = getDashboardRoute(userRole);
       router.replace(dashboardRoute);
+    } else if (!isRedirecting) {
+      // Drop any half-finished or expired session
+      clearAccessToken();
     }
   }, [router, isRedirecting]);
 
@@ -115,32 +120,12 @@ export default function LoginPage() {
       const token = data.access_token;
       const expiresIn = data.expires_in || 3600; // default to 1 hour
       
-      // Store in localStorage with expiry
-      try {
-        const { setAccessToken } = await import('@/lib/token');
-        setAccessToken(token, expiresIn);
-      } catch (err) {
-        // fallback
-        localStorage.setItem('access_token', token);
-        const exp = Date.now() + expiresIn * 1000;
-        localStorage.setItem('access_token_exp', exp.toString());
-      }
-      
-      let userRole = 'influencer';
-      if (data.user && data.user.role) {
-        userRole = data.user.role.toLowerCase();
-      }
-      
-      localStorage.setItem('user_role', userRole);
-      localStorage.setItem('user_email', data.user?.email || formData.email);
-      localStorage.setItem('user_name', data.user?.full_name || '');
-      localStorage.setItem('user_operator_id', data.user?.operator_id || '');
-      
-      // ALSO SET COOKIES FOR MIDDLEWARE
-      const cookieHours = expiresIn / 3600; // Convert seconds to hours
-      setCookie('access_token', token, cookieHours);
-      setCookie('user_role', userRole, cookieHours);
-      setCookie('user_email', data.user?.email || formData.email, cookieHours);
+      const userRole = (data.user?.role || 'influencer').toLowerCase();
+      saveSession(token, expiresIn, {
+        ...data.user,
+        role: userRole,
+        email: data.user?.email || formData.email,
+      });
       
       showToast("Login successful!", "success");
       
@@ -216,48 +201,24 @@ export default function LoginPage() {
       
       if (!res.ok) throw new Error(data.detail || "Verification failed");
 
-        if (data.access_token) {
-        const token = data.access_token;
-        const expiresIn = data.expires_in || 3600;
-        
-        try {
-          const { setAccessToken } = await import('@/lib/token');
-          setAccessToken(token, expiresIn);
-        } catch (err) {
-          localStorage.setItem('access_token', token);
-          const exp = Date.now() + expiresIn * 1000;
-          localStorage.setItem('access_token_exp', exp.toString());
-        }
-        localStorage.setItem('user_email', verificationData?.email || '');
-        
-        let userRole = 'influencer';
-        
-        if (data.user?.role) {
-          userRole = data.user.role.toLowerCase();
-        } else {
-          const meRes = await fetch(`${API_URL}/api/v1/auth/me`, {
-            headers: { 'Authorization': `Bearer ${token}` }
-          });
-          if (meRes.ok) {
-            const userData = await meRes.json();
-            userRole = userData.role?.toLowerCase() || 'influencer';
-            localStorage.setItem('user_name', userData.full_name || '');
-            localStorage.setItem('user_operator_id', userData.operator_id || '');
-          }
-        }
-        
-        localStorage.setItem('user_role', userRole);
-        
-        const cookieHours = expiresIn / 3600;
-        setCookie('access_token', token, cookieHours);
-        setCookie('user_role', userRole, cookieHours);
-        setCookie('user_email', verificationData?.email || '', cookieHours);
+      if (data.access_token) {
+        const userRole = (data.user?.role || 'influencer').toLowerCase();
+        saveSession(data.access_token, data.expires_in || 3600, {
+          ...data.user,
+          role: userRole,
+          email: data.user?.email || verificationData?.email,
+        });
         
         showToast("Email verified successfully!", "success");
         
         setIsRedirecting(true);
         const dashboardRoute = getDashboardRoute(userRole);
         router.push(dashboardRoute);
+      } else {
+        // Already verified: go back to the sign-in form
+        showToast(data.detail || "Already verified. Please sign in.", "info");
+        setVerificationData(null);
+        setIsVerifying(false);
       }
       
     } catch (err: any) {

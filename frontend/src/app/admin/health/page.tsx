@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { useNotificationStore } from '@/store/useNotificationStore';
 import { useRouter } from 'next/navigation';
-import { getAccessToken } from '@/lib/token';
+import { clearAccessToken, getAccessToken } from '@/lib/token';
 
 interface SystemHealth {
   api_status: string;
@@ -165,7 +165,7 @@ export default function NodeHealth() {
       ]);
 
       if (statusRes.status === 401 || systemInfoRes.status === 401) {
-         localStorage.removeItem('auth_token');
+         clearAccessToken();
          localStorage.removeItem('klip_user');
          document.cookie = 'access_token=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT';
         router.push('/auth/login');

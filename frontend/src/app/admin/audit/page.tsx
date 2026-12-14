@@ -9,7 +9,7 @@ import {
   UserCog, Activity
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { getAccessToken } from '@/lib/token';
+import { clearAccessToken, getAccessToken } from '@/lib/token';
 
 type AuditScope = 'all' | 'admin' | 'operator' | 'business' | 'influencer';
 
@@ -176,7 +176,7 @@ export default function EnhancedAuditLedger() {
       }
 
       if (response.status === 401) {
-        localStorage.removeItem('auth_token');
+        clearAccessToken();
         localStorage.removeItem('klip_user');
         router.push('/auth/login');
         return;
@@ -249,7 +249,7 @@ export default function EnhancedAuditLedger() {
       const response = await fetch(`${API_BASE_URL}/api/v1/admin/audit-logs/export`, { headers });
 
       if (response.status === 401) {
-        localStorage.removeItem('auth_token');
+        clearAccessToken();
         router.push('/auth/login');
         return;
       }
