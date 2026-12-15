@@ -28,6 +28,15 @@ npm run dev
 With no email service set, verification codes are printed in the backend log.
 Run the tests with `python tests/test_escrow.py` from `backend/`.
 
+## Accounts without email
+
+To create a verified account or set a password (for testing, or before you have a domain):
+
+```bash
+cd backend
+python create_user.py you@example.com "Your Name"
+```
+
 ## Deploy
 
 Backend (Render), from `backend/`: `gunicorn -k uvicorn.workers.UvicornWorker main:app`
