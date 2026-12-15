@@ -5,12 +5,15 @@ import { useRouter } from 'next/navigation';
 import { api, getToken, User } from './api';
 
 export const input =
-  'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 outline-none focus:border-slate-900';
+  'w-full rounded-xl border border-line bg-white px-4 py-3 outline-none focus:border-leaf';
 export const button =
-  'rounded-lg bg-slate-900 px-4 py-2 font-medium text-white disabled:opacity-50';
+  'rounded-full bg-ink px-5 py-2.5 font-semibold text-white transition hover:bg-leaf disabled:opacity-40';
 export const secondary =
-  'rounded-lg border border-slate-300 bg-white px-4 py-2 font-medium text-slate-800 disabled:opacity-50';
-export const card = 'rounded-xl border border-slate-200 bg-white p-5';
+  'rounded-full border border-line bg-white px-5 py-2.5 font-semibold text-ink transition hover:border-ink disabled:opacity-40';
+export const card = 'rounded-2xl bg-white p-5 shadow-lg shadow-ink/5';
+
+/** Narrow column for signed-in pages. */
+export const page = 'mx-auto w-full max-w-3xl px-4 py-8';
 
 /** The signed-in user. Sends visitors without a session to the sign-in page. */
 export function useUser() {

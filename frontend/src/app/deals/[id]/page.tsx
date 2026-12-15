@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { api, Deal, money, STATUS_LABELS } from '@/lib/api';
-import { button, card, input, Notice, secondary, useAction, useUser } from '@/lib/ui';
+import Link from 'next/link';
+import Progress from '@/components/Progress';
+import { button, card, input, Notice, page, secondary, useAction, useUser } from '@/lib/ui';
 
 export default function DealPage() {
   const { id } = useParams<{ id: string }>();
@@ -23,8 +25,8 @@ export default function DealPage() {
     if (user) load();
   }, [user, load]);
 
-  if (!user) return <Notice error={userError} />;
-  if (!deal) return <Notice error={loadError} />;
+  if (!user) return <div className={page}><Notice error={userError} /></div>;
+  if (!deal) return <div className={page}><Notice error={loadError} /></div>;
 
   const { my_role: role, status } = deal;
   const act = (action: string, body: unknown = {}) =>
@@ -44,10 +46,13 @@ export default function DealPage() {
   const canDispute = (status === 'funded' || status === 'delivered') && role !== 'admin';
 
   return (
-    <div className="space-y-4">
-      <div className={`${card} space-y-2`}>
-        <p className="text-sm font-semibold text-amber-700">{STATUS_LABELS[status]}</p>
-        <h1 className="text-2xl font-bold">{deal.title}</h1>
+    <div className={`${page} space-y-4`}>
+      <Link href="/deals" className="text-sm underline">Back to my deals</Link>
+      <div className={`${card} space-y-4`}>
+        <p className="inline-block rounded-full bg-gold/25 px-3 py-1 text-sm font-semibold">{STATUS_LABELS[status]}</p>
+        <h1 className="text-3xl font-bold text-ink">{deal.title}</h1>
+        <p className="font-display text-4xl font-bold">{money(deal.amount)}</p>
+        <Progress status={status} />
         <p className="whitespace-pre-wrap">{deal.terms}</p>
         <dl className="grid grid-cols-2 gap-1 text-sm">
           <dt className="text-slate-500">Buyer pays</dt><dd>{money(deal.amount)}</dd>
@@ -58,7 +63,15 @@ export default function DealPage() {
         </dl>
       </div>
 
-      <div className={`${card} space-y-3`}>
+      <div className={`${card} space-y-3 border-t-4 border-gold`}>
+        <h2 className="text-lg font-bold">What happens next</h2>
+        {status === 'disputed' && <p className="text-sm">The money stays held while Klip reviews both sides.</p>}
+        {(status === 'release_due' || status === 'refund_due') && (
+          <p className="text-sm">Our team sends this by M-Pesa. The code appears in the history once it is sent.</p>
+        )}
+        {status === 'delivered' && role === 'seller' && <p className="text-sm">Waiting for the buyer to check and release.</p>}
+        {status === 'funded' && role === 'buyer' && <p className="text-sm">Your money is held. Wait for delivery.</p>}
+        {['released', 'refunded', 'cancelled'].includes(status) && <p className="text-sm">This deal is finished.</p>}
         {status === 'pending' && deal.created_by_me && (
           <p className="text-sm">
             Ask {role === 'buyer' ? deal.seller_email : deal.buyer_email} to sign up with that email and accept.
@@ -136,10 +149,10 @@ export default function DealPage() {
       </div>
 
       <div className={card}>
-        <h2 className="mb-2 font-semibold">History</h2>
-        <ul className="space-y-2 text-sm">
+        <h2 className="mb-3 text-lg font-bold">History</h2>
+        <ul className="space-y-3 border-l-2 border-line text-sm">
           {deal.history?.map((event, i) => (
-            <li key={i}>
+            <li key={i} className="border-l-2 border-leaf -ml-0.5 pl-4">
               <span className="whitespace-pre-wrap">{event.note}</span>
               <span className="block text-xs text-slate-500">
                 {event.actor} · {new Date(event.at).toLocaleString('en-KE')}

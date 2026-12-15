@@ -17,16 +17,24 @@ export default function Nav() {
   const signedIn = useSyncExternalStore(subscribe, () => Boolean(getToken()), () => false);
 
   return (
-    <header className="border-b border-slate-200 bg-white">
-      <nav className="mx-auto flex max-w-2xl items-center justify-between px-4 py-3">
-        <Link href={signedIn ? '/deals' : '/'} className="text-lg font-bold">Klip</Link>
+    <header className="sticky top-0 z-20 border-b border-white/10 bg-deep/95 text-white backdrop-blur">
+      <nav className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
+        <Link href={signedIn ? '/deals' : '/'} className="flex items-center gap-2 font-display text-xl font-bold">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gold text-deep">K</span>
+          Klip
+        </Link>
         {signedIn ? (
-          <div className="flex gap-4 text-sm">
+          <div className="flex items-center gap-5 text-sm">
             <Link href="/deals">My deals</Link>
-            <button onClick={() => { setToken(null); window.location.assign('/login'); }}>Sign out</button>
+            <button className="text-white/70" onClick={() => { setToken(null); window.location.assign('/login'); }}>
+              Sign out
+            </button>
           </div>
         ) : (
-          <Link href="/login" className="text-sm">Sign in</Link>
+          <div className="flex items-center gap-5 text-sm">
+            <Link href="/login">Sign in</Link>
+            <Link href="/register" className="rounded-full bg-gold px-4 py-1.5 font-bold text-deep">Start a deal</Link>
+          </div>
         )}
       </nav>
     </header>
