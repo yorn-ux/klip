@@ -1,13 +1,13 @@
 @import 'tailwindcss';
 
 @theme {
-  --color-ink: #121214;
-  --color-deep: #050505;
-  --color-paper: #f6f4f4;
-  --color-accent: #e0162b;
-  --color-brand: #a80d1e;
-  --color-line: #e4dfe0;
-  --font-display: 'Bricolage Grotesque Variable', system-ui, sans-serif;
+  --color-ink: #0f172a;
+  --color-deep: #0f172a;
+  --color-paper: #f8fafc;
+  --color-accent: #dc2626;
+  --color-brand: #1e293b;
+  --color-line: #e2e8f0;
+  --font-display: 'Figtree Variable', system-ui, sans-serif;
   --font-sans: 'Figtree Variable', system-ui, sans-serif;
 }
 
@@ -22,6 +22,7 @@ body {
 h1, h2, h3 {
   font-family: var(--font-display);
   letter-spacing: -0.02em;
+  font-weight: 600;
   text-wrap: balance;
 }
 

@@ -28,7 +28,7 @@ export default function AdminOverview() {
       <div className={card}>
         <p className="text-slate-500">Money you are holding</p>
         <p className="font-display text-3xl font-bold text-accent">{money(data.held)}</p>
-        <Link href="/admin/queue" className="mt-4 inline-block rounded-full bg-accent px-5 py-2 font-semibold text-white">
+        <Link href="/admin/queue" className="mt-4 inline-block rounded-xl bg-accent px-5 py-2 font-semibold text-white">
           {waiting} waiting for you
         </Link>
       </div>
@@ -52,8 +52,8 @@ export default function AdminOverview() {
             <div className="flex justify-between text-sm">
               <span>{STATUS_LABELS[status]}</span><span className="font-semibold">{count}</span>
             </div>
-            <div className="h-2 rounded-full bg-line">
-              <div className="h-2 rounded-full bg-accent" style={{ width: `${(count / most) * 100}%` }} />
+            <div className="h-2 rounded-xl bg-line">
+              <div className="h-2 rounded-xl bg-accent" style={{ width: `${(count / most) * 100}%` }} />
             </div>
           </div>
         ))}

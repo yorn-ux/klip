@@ -75,10 +75,10 @@ export default function Deals() {
             {waiting} {waiting === 1 ? 'deal needs' : 'deals need'} you, {completed} completed
           </p>
           <div className="mt-4 flex flex-wrap gap-3">
-            <button className="rounded-full bg-accent px-5 py-2.5 font-bold text-white" onClick={() => setOpen(!open)}>
+            <button className="rounded-xl bg-ink px-5 py-2.5 font-medium text-white" onClick={() => setOpen(!open)}>
               {open ? 'Close' : 'New deal'}
             </button>
-            {user.is_admin && <Link href="/admin" className="rounded-full border border-line px-5 py-2.5">Admin</Link>}
+            {user.is_admin && <Link href="/admin" className="rounded-xl border border-line px-5 py-2.5">Admin</Link>}
           </div>
         </div>
       </section>
@@ -120,7 +120,7 @@ export default function Deals() {
         <div className="flex gap-2">
           {(Object.keys(FILTERS) as (keyof typeof FILTERS)[]).map((name) => (
             <button key={name} aria-pressed={filter === name} onClick={() => setFilter(name)}
-              className={`rounded-full px-4 py-1.5 text-sm font-semibold ${filter === name ? 'bg-ink text-white' : 'text-slate-600'}`}>
+              className={`rounded-xl px-4 py-1.5 text-sm font-semibold ${filter === name ? 'bg-ink text-white' : 'text-slate-600'}`}>
               {name}
             </button>
           ))}
@@ -148,7 +148,7 @@ export default function Deals() {
             </p>
             <Progress status={deal.status} />
             {nextStep(deal) && (
-              <p className="inline-block rounded-full bg-accent/25 px-3 py-1 text-sm font-semibold">
+              <p className="inline-block rounded-xl bg-accent/25 px-3 py-1 text-sm font-semibold">
                 Your turn: {nextStep(deal)}
               </p>
             )}

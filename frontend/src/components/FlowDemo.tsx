@@ -1,16 +1,19 @@
-/** Money moving from buyer to Klip to seller: the only animation on the site. */
+import { Lock, Store, User } from 'lucide-react';
+
+/** Money moving from buyer to Klip to seller. */
 export default function FlowDemo() {
+  const node = 'flex h-12 w-12 items-center justify-center rounded-xl bg-slate-100 text-slate-700';
   return (
-    <figure className="mx-auto mt-10 max-w-xs">
-      <div className="relative h-4" aria-hidden="true">
-        <div className="absolute inset-x-1 top-2 border-t border-line" />
-        {['left-0', 'left-1/2 -translate-x-1/2', 'right-0'].map((position) => (
-          <span key={position} className={`absolute top-1 h-2 w-2 rounded-full bg-ink ${position}`} />
-        ))}
-        <span className="coin absolute top-0 h-4 w-4 -translate-x-1/2 rounded-full bg-accent" />
+    <figure className="max-w-sm">
+      <div className="relative flex justify-between" aria-hidden="true">
+        <div className="absolute inset-x-6 top-6 border-t border-dashed border-slate-300" />
+        <span className="coin absolute top-[18px] h-3 w-3 -translate-x-1/2 rounded-full bg-accent" style={{ marginInline: '1.5rem', width: '0.75rem' }} />
+        <span className={`${node} relative`}><User size={20} /></span>
+        <span className={`${node} relative`}><Lock size={20} /></span>
+        <span className={`${node} relative`}><Store size={20} /></span>
       </div>
-      <figcaption className="mt-2 flex justify-between text-sm text-slate-600">
-        <span>Buyer</span><span>Klip holds</span><span>Seller</span>
+      <figcaption className="mt-2 flex justify-between text-sm text-slate-500">
+        <span>Buyer pays</span><span>Klip holds</span><span>Seller paid</span>
       </figcaption>
     </figure>
   );
