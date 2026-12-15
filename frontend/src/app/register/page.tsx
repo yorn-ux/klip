@@ -3,6 +3,7 @@
 import { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import AuthShell from '@/components/AuthShell';
 import { api, setToken } from '@/lib/api';
 import { button, card, input, Notice, useAction } from '@/lib/ui';
 
@@ -36,7 +37,7 @@ function Register() {
   if (step === 'code') {
     return (
       <form onSubmit={verify} className={`${card} space-y-3`}>
-        <h1 className="text-xl font-bold">Check your email</h1>
+        <h1 className="text-2xl font-bold text-ink">Check your email</h1>
         <p className="text-sm text-slate-600">Enter the 6-digit code sent to {email}.</p>
         <input className={input} inputMode="numeric" required minLength={6} maxLength={6} placeholder="Code"
           value={code} onChange={(e) => setCode(e.target.value.trim())} autoComplete="one-time-code" />
@@ -52,7 +53,7 @@ function Register() {
 
   return (
     <form onSubmit={register} className={`${card} space-y-3`}>
-      <h1 className="text-xl font-bold">Create account</h1>
+      <h1 className="text-2xl font-bold text-ink">Create account</h1>
       <input className={input} required minLength={2} placeholder="Full name" value={name}
         onChange={(e) => setName(e.target.value)} autoComplete="name" />
       <input className={input} type="email" required placeholder="Email" value={email}
@@ -68,8 +69,10 @@ function Register() {
 
 export default function RegisterPage() {
   return (
-    <Suspense>
-      <Register />
-    </Suspense>
+    <AuthShell>
+      <Suspense>
+        <Register />
+      </Suspense>
+    </AuthShell>
   );
 }

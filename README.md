@@ -45,7 +45,7 @@ Backend (Render), from `backend/`: `gunicorn -k uvicorn.workers.UvicornWorker ma
 | `MPESA_CONSUMER_KEY`, `MPESA_CONSUMER_SECRET`, `MPESA_SHORTCODE`, `MPESA_PASSKEY` | From the Daraja portal |
 | `MPESA_CALLBACK_URL` | `https://<backend>/api/v1/mpesa/callback` |
 
-Remove `PAYMENTS_MODE` in production. Frontend (Vercel), from `frontend/`: set `NEXT_PUBLIC_API_URL` to the backend address.
+Remove `PAYMENTS_MODE` in production. Frontend (Vercel), from `frontend/`: set `NEXT_PUBLIC_API_URL` to the backend address. Optional: `NEXT_PUBLIC_SUPPORT_EMAIL` (shown in the footer) and `NEXT_PUBLIC_FEE_PERCENT` (must match `FEE_PERCENT`).
 
 ## Before taking real money
 

@@ -3,10 +3,11 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import AuthShell from '@/components/AuthShell';
 import { api, setToken } from '@/lib/api';
 import { button, card, input, Notice, useAction } from '@/lib/ui';
 
-export default function Login() {
+function Login() {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -31,7 +32,7 @@ export default function Login() {
 
   return (
     <form onSubmit={submit} className={`${card} space-y-3`}>
-      <h1 className="text-xl font-bold">Sign in</h1>
+      <h1 className="text-2xl font-bold text-ink">Sign in</h1>
       <input className={input} type="email" required placeholder="Email" value={email}
         onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
       <input className={input} type="password" required placeholder="Password" value={password}
@@ -43,5 +44,13 @@ export default function Login() {
         <Link href="/register" className="underline">Create account</Link>
       </p>
     </form>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <AuthShell>
+      <Login />
+    </AuthShell>
   );
 }
