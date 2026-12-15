@@ -50,8 +50,8 @@ export default function DealPage() {
       <Link href="/deals" className="text-sm underline">Back to my deals</Link>
       <div className={`${card} space-y-4`}>
         <p className="inline-block rounded-full bg-accent/25 px-3 py-1 text-sm font-semibold">{STATUS_LABELS[status]}</p>
-        <h1 className="text-3xl font-bold text-ink">{deal.title}</h1>
-        <p className="font-display text-4xl font-bold">{money(deal.amount)}</p>
+        <h1 className="text-2xl font-bold text-ink">{deal.title}</h1>
+        <p className="font-display text-3xl font-bold">{money(deal.amount)}</p>
         <Progress status={status} />
         <p className="whitespace-pre-wrap">{deal.terms}</p>
         <dl className="grid grid-cols-2 gap-1 text-sm">

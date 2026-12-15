@@ -25,7 +25,7 @@ export default function Account() {
 
   return (
     <div className={`${page} space-y-4`}>
-      <h1 className="text-3xl font-bold">Your account</h1>
+      <h1 className="text-2xl font-bold">Your account</h1>
       <div className={card}>
         <p className="font-semibold">{user.name}</p>
         <p className="break-all text-slate-600">{user.email}</p>

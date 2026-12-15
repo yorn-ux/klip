@@ -16,7 +16,7 @@ export default function AdminDeals() {
 
   return (
     <>
-      <h1 className="text-3xl font-bold">All deals</h1>
+      <h1 className="text-2xl font-bold">All deals</h1>
       <input className={input} placeholder="Search title or email" value={q} onChange={(e) => setQ(e.target.value)} />
       <select className={input} value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status">
         <option value="">Every status</option>

@@ -49,7 +49,7 @@ export default function AdminSettings() {
 
   return (
     <>
-      <h1 className="text-3xl font-bold">Site controls</h1>
+      <h1 className="text-2xl font-bold">Site controls</h1>
       <Notice error={error} />
       {data && <Form initial={data} />}
     </>

@@ -27,7 +27,7 @@ export default function AdminPayments() {
 
   return (
     <>
-      <h1 className="text-3xl font-bold">M-Pesa payments</h1>
+      <h1 className="text-2xl font-bold">M-Pesa payments</h1>
       <Notice error={error} />
       {payments?.length === 0 && <p className="text-slate-600">No payments yet.</p>}
       {payments?.map((p) => (

@@ -32,7 +32,7 @@ export default function AdminUsers() {
 
   return (
     <>
-      <h1 className="text-3xl font-bold">Users</h1>
+      <h1 className="text-2xl font-bold">Users</h1>
       <input className={input} placeholder="Search name or email" value={q} onChange={(e) => setQ(e.target.value)} />
       <Notice error={error || action.error} />
       {users?.length === 0 && <p className="text-slate-600">No users match.</p>}

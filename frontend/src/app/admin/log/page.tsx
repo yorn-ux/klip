@@ -15,7 +15,7 @@ export default function AdminActivity() {
 
   return (
     <>
-      <h1 className="text-3xl font-bold">Admin activity</h1>
+      <h1 className="text-2xl font-bold">Admin activity</h1>
       <Notice error={error} />
       {entries?.length === 0 && <p className="text-slate-600">Nothing has been done yet.</p>}
       {!!entries?.length && (

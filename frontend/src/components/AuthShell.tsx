@@ -1,27 +1,9 @@
-import Scene from './Scene';
-
-const POINTS = [
-  'Money is released only by the buyer, or by a dispute decision.',
-  'Payments are confirmed with Safaricom.',
-  'Klip never asks for your M-Pesa PIN.',
-];
-
-/** Sign-in pages: the form over the moving background. */
+/** Sign-in pages: just the form. */
 export default function AuthShell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="relative flex min-h-[80vh] items-center overflow-hidden bg-ink px-4 py-28">
-      <Scene />
-      <div className="relative mx-auto grid w-full max-w-4xl gap-10 md:grid-cols-2 md:items-center">
-        <div>{children}</div>
-        <ul className="space-y-4 text-white/85">
-          {POINTS.map((point) => (
-            <li key={point} className="flex gap-3">
-              <span aria-hidden="true" className="text-accent">✓</span>
-              {point}
-            </li>
-          ))}
-        </ul>
-      </div>
+    <div className="mx-auto w-full max-w-sm px-4 py-12">
+      {children}
+      <p className="mt-4 text-center text-sm text-slate-500">Klip never asks for your M-Pesa PIN.</p>
     </div>
   );
 }
