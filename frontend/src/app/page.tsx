@@ -1,144 +1,142 @@
 import Link from 'next/link';
-import FeeCalculator from '@/components/FeeCalculator';
+import { ArrowRight, CheckCircle, FileCheck, Lock, Scale, Shield, Wallet, Briefcase, Users, Clock } from 'lucide-react';
 import FlowDemo from '@/components/FlowDemo';
-import Scene from '@/components/Scene';
+
+// Must match FEE_PERCENT on the backend
+const FEE = process.env.NEXT_PUBLIC_FEE_PERCENT || 2;
 
 const STEPS = [
-  ['Write the deal', 'Say what will be delivered, for how much and by when. Invite the other person by email.'],
-  ['Both agree', 'They sign up and accept the same words you see.'],
-  ['Buyer pays Klip', 'An M-Pesa prompt goes to the buyer’s phone. We confirm the payment with Safaricom.'],
-  ['Seller delivers', 'Now the seller knows the money exists, so sending goods or starting work is safer.'],
-  ['Buyer releases', 'Happy with it? Release the money. Not happy? Open a dispute and the money stays put.'],
+  { title: 'Agreement', text: 'Buyer and seller write down what is delivered, the price and the deadline.', icon: Briefcase },
+  { title: 'Secure holding', text: 'The buyer pays by M-Pesa. Klip holds the money, and the seller can see it is there.', icon: Shield },
+  { title: 'Delivery', text: 'The seller delivers and marks it delivered. The buyer checks it.', icon: FileCheck },
+  { title: 'Release', text: 'The buyer releases the money and the seller is paid.', icon: Wallet },
+  { title: 'Dispute resolution', text: 'If they disagree, either side opens a dispute and Klip decides.', icon: Scale },
+  { title: 'Record', text: 'Every step is listed on the deal with its date and time.', icon: CheckCircle },
 ];
 
-const PROTECTIONS = [
-  ['The money waits', 'It is paid to the seller only when the buyer releases it, or after Klip decides a dispute.'],
-  ['The terms stay as agreed', 'Nobody can edit a deal after creating it. If something must change, cancel before paying and start again.'],
-  ['Everything is on record', 'Every acceptance, payment, message and decision is listed on the deal with its date and time.'],
-  ['No fake confirmations', 'A deal shows as paid only after Safaricom confirms it. A forwarded SMS or screenshot changes nothing.'],
-  ['Your M-Pesa PIN stays yours', 'You type it only into the prompt on your own phone. Klip never asks for it.'],
-  ['Guessing is blocked', 'Five wrong passwords lock the account for 15 minutes, and emails are verified with a one-time code.'],
-];
-
-const USES = [
-  ['Buying online', 'A phone or laptop from someone in another town.'],
-  ['Freelance work', 'A logo, website or assignment with agreed delivery.'],
-  ['Creator campaigns', 'A brand and a creator agreeing on posts and price.'],
-  ['Trades and services', 'A carpenter, photographer or mechanic you have not used before.'],
+const SAFE = [
+  { title: 'Confirmed payments', text: 'A deal shows as paid only after Safaricom confirms it.', icon: Shield },
+  { title: 'Locked terms', text: 'Nobody can edit a deal after it is created.', icon: Lock },
+  { title: 'Safe sign-in', text: 'Email codes, locked after repeated wrong passwords.', icon: Clock },
+  { title: 'Your PIN stays yours', text: 'You type it only on your own phone. Klip never asks.', icon: CheckCircle },
 ];
 
 const FAQ = [
-  ['What if the seller never delivers?', 'Do not release the money. Open a dispute on the deal. If there is no proof of delivery, the money can be refunded to you.'],
-  ['What if the buyer refuses to release it?', 'The seller opens a dispute and adds proof of delivery. Klip reviews both sides and decides.'],
-  ['How fast is the seller paid?', 'Our team sends payments by hand, so it is not instant. The deal page shows when it has been sent, with the M-Pesa code.'],
-  ['Can I cancel?', 'Yes, by either side, at any time before the money is paid in.'],
-  ['What can one deal be worth?', 'From KES 10 up to KES 250,000.'],
-  ['Does the other person need an account?', 'Yes, using the email you invite. It is how we know only they can accept.'],
+  ['What if the seller never delivers?', 'Do not release the money. Open a dispute and Klip decides from the proof both sides give.'],
+  ['What does it cost?', `${FEE}% of the price, taken from the seller. Creating a deal is free.`],
+  ['How much can one deal be?', 'From KES 10 to KES 250,000.'],
 ];
 
-const primary = 'rounded-full bg-accent px-6 py-3 font-bold text-white transition hover:brightness-110';
+const dark = 'flex items-center gap-2 rounded-xl bg-ink px-6 py-3 font-medium text-white shadow-sm transition hover:bg-slate-800';
 
 export default function Home() {
   return (
     <>
-      <section className="relative overflow-hidden bg-ink text-white">
-        <Scene />
-        <div className="relative mx-auto grid max-w-5xl gap-10 px-4 py-28 md:grid-cols-2 md:items-center md:py-32">
-          <div>
-            <h1 className="text-4xl font-bold leading-[1.05] sm:text-6xl">
-              Pay only when you get it. Deliver only when it’s paid.
-            </h1>
-            <p className="mt-5 max-w-md text-lg text-white/80">
-              Klip holds the M-Pesa money in the middle, so two strangers can do business safely.
+      <section className="bg-gradient-to-br from-slate-50 via-white to-slate-50">
+        <div className="mx-auto max-w-6xl px-6 pb-20 pt-20">
+          <div className="max-w-3xl">
+            <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 shadow-sm">
+              <span className="h-1.5 w-1.5 rounded-full bg-accent" /> Escrow for deals in Kenya
             </p>
-            <div className="mt-8 flex flex-wrap items-center gap-5">
-              <Link href="/register" className={primary}>Start a deal</Link>
-              <a href="#how" className="underline underline-offset-4">See how it works</a>
+            <h1 className="mb-6 text-5xl font-semibold leading-[1.1] tracking-tight md:text-7xl">
+              Safe deals with <span className="bg-gradient-to-r from-slate-900 to-slate-600 bg-clip-text text-transparent">people you don’t know</span>
+            </h1>
+            <p className="mb-8 max-w-xl text-lg leading-relaxed text-slate-500">
+              Klip holds the M-Pesa money until the work or goods are delivered, so neither side has to trust the other first.
+            </p>
+            <div className="mb-12 flex flex-wrap gap-3">
+              <Link href="/register" className={dark}>Start a deal <ArrowRight size={16} /></Link>
+              <a href="#how" className="rounded-xl border border-slate-200 bg-white px-6 py-3 font-medium text-slate-700">See how it works</a>
             </div>
+            <FlowDemo />
           </div>
-          <FlowDemo />
         </div>
       </section>
 
-      <section id="how" className="mx-auto max-w-5xl px-4 py-16">
-        <h2 className="text-3xl font-bold text-ink">How a deal works</h2>
-        <ol className="mt-8 border-l-2 border-brand/30">
-          {STEPS.map(([title, text], i) => (
-            <li key={title} className="relative pb-7 pl-10 last:pb-0">
-              <span className="absolute -left-4 flex h-8 w-8 items-center justify-center rounded-full bg-ink font-bold text-accent">
-                {i + 1}
-              </span>
-              <h3 className="text-xl font-bold">{title}</h3>
-              <p className="max-w-lg text-slate-600">{text}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      <section className="bg-white py-16">
-        <div className="mx-auto max-w-5xl px-4">
-          <h2 className="max-w-xl text-3xl font-bold text-ink">What protects you</h2>
-          <dl className="mt-8 grid gap-x-12 sm:grid-cols-2">
-            {PROTECTIONS.map(([title, text]) => (
-              <div key={title} className="border-t border-line py-5">
-                <dt className="font-display text-lg font-bold">{title}</dt>
-                <dd className="mt-1 text-slate-600">{text}</dd>
+      <section id="how" className="py-24">
+        <div className="mx-auto max-w-6xl px-6">
+          <div className="mx-auto mb-16 max-w-2xl text-center">
+            <h2 className="mb-4 text-3xl font-semibold tracking-tight">How Klip works</h2>
+            <p className="text-slate-500">A clear process for every deal.</p>
+          </div>
+          <div className="grid gap-12 md:grid-cols-3">
+            {STEPS.map(({ title, text, icon: Icon }, i) => (
+              <div key={title} className="flex gap-4">
+                <div className="text-2xl font-bold text-slate-300">0{i + 1}</div>
+                <div>
+                  <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100"><Icon size={18} className="text-slate-600" /></div>
+                  <h3 className="mb-1 font-semibold">{title}</h3>
+                  <p className="text-sm leading-relaxed text-slate-500">{text}</p>
+                </div>
               </div>
             ))}
-          </dl>
+          </div>
         </div>
       </section>
 
-      <section id="fees" className="mx-auto grid max-w-5xl gap-10 px-4 py-16 md:grid-cols-2 md:items-center">
-        <div>
-          <h2 className="text-3xl font-bold text-ink">One fee, shown before anyone pays</h2>
-          <p className="mt-3 max-w-md text-slate-600">
-            Creating an account and a deal is free. The fee comes out of the seller’s amount.
-            Slide to see what each side pays and receives.
-          </p>
-        </div>
-        <FeeCalculator />
-      </section>
-
-      <section className="mx-auto max-w-5xl px-4 pb-16">
-        <h2 className="text-3xl font-bold text-ink">For any deal where someone has to go first</h2>
-        <ul className="mt-6 divide-y divide-line border-y border-line">
-          {USES.map(([title, text]) => (
-            <li key={title} className="flex flex-col gap-1 py-4 sm:flex-row sm:gap-6">
-              <span className="w-56 font-display text-lg font-bold">{title}</span>
-              <span className="text-slate-600">{text}</span>
-            </li>
-          ))}
-        </ul>
-        <div className="mt-8 rounded-2xl bg-accent/20 p-6">
-          <h3 className="text-xl font-bold">Stay safe</h3>
-          <p className="mt-2 max-w-2xl">
-            Never pay the other person directly to “save the fee”, and do not send goods until the deal page says
-            Klip is holding the money. Check the page itself, not a message about it. Klip protects only money paid
-            through the deal.
-          </p>
-        </div>
-      </section>
-
-      <section id="questions" className="bg-white py-16">
-        <div className="mx-auto max-w-2xl px-4">
-          <h2 className="text-3xl font-bold text-ink">Questions people ask</h2>
-          <div className="mt-6">
-            {FAQ.map(([question, answer]) => (
-              <details key={question} className="border-b border-line py-4">
-                <summary className="cursor-pointer text-lg font-semibold">{question}</summary>
-                <p className="mt-2 text-slate-600">{answer}</p>
-              </details>
+      <section className="bg-slate-50 py-24">
+        <div className="mx-auto max-w-6xl px-6">
+          <div className="mx-auto mb-16 max-w-2xl text-center">
+            <h2 className="mb-4 text-3xl font-semibold tracking-tight">Security you can rely on</h2>
+            <p className="text-slate-500">What protects every deal.</p>
+          </div>
+          <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-4">
+            {SAFE.map(({ title, text, icon: Icon }) => (
+              <div key={title} className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm">
+                <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100"><Icon size={18} className="text-slate-700" /></div>
+                <h3 className="mb-2 font-semibold">{title}</h3>
+                <p className="text-sm leading-relaxed text-slate-500">{text}</p>
+              </div>
             ))}
           </div>
         </div>
       </section>
 
-      <section className="relative overflow-hidden bg-ink py-20 text-center text-white">
-        <Scene />
-        <div className="relative px-4">
-          <h2 className="mb-6 text-3xl font-bold sm:text-4xl">Have a deal waiting?</h2>
-          <Link href="/register" className={primary}>Start a deal</Link>
+      <section className="py-24">
+        <div className="mx-auto max-w-6xl px-6">
+          <div className="mx-auto mb-16 max-w-2xl text-center">
+            <h2 className="mb-4 text-3xl font-semibold tracking-tight">Built for both sides of a deal</h2>
+          </div>
+          <div className="grid gap-8 md:grid-cols-2">
+            <div className="rounded-2xl border border-slate-100 bg-slate-50 p-8">
+              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-white shadow-sm"><Briefcase size={22} className="text-slate-700" /></div>
+              <h3 className="mb-3 text-xl font-semibold">For buyers</h3>
+              <ul className="space-y-3 text-sm text-slate-600">
+                {['Your money is not released until you are happy', 'Open a dispute if something is wrong', 'See every step on the deal'].map((t) => (
+                  <li key={t} className="flex gap-2"><CheckCircle size={16} className="mt-0.5 shrink-0 text-accent" />{t}</li>
+                ))}
+              </ul>
+            </div>
+            <div className="rounded-2xl bg-slate-900 p-8 text-white">
+              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-white/10"><Users size={22} /></div>
+              <h3 className="mb-3 text-xl font-semibold">For sellers</h3>
+              <ul className="space-y-3 text-sm text-slate-300">
+                {['See the money is held before you deliver', 'Get paid when the buyer releases it', 'Proof of delivery protects you in a dispute'].map((t) => (
+                  <li key={t} className="flex gap-2"><CheckCircle size={16} className="mt-0.5 shrink-0 text-red-400" />{t}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="border-t border-slate-100 bg-slate-50/50 py-20">
+        <div className="mx-auto max-w-2xl px-6">
+          <h2 className="mb-4 text-3xl font-semibold tracking-tight">Questions</h2>
+          {FAQ.map(([q, a]) => (
+            <details key={q} className="border-b border-slate-200 py-4">
+              <summary className="cursor-pointer font-medium">{q}</summary>
+              <p className="mt-2 text-slate-500">{a}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      <section className="py-24 text-center">
+        <div className="mx-auto max-w-3xl px-6">
+          <h2 className="mb-4 text-3xl font-semibold tracking-tight md:text-4xl">Ready to make a safe deal?</h2>
+          <p className="mb-8 text-lg text-slate-500">Free to start. You pay only when a deal is paid.</p>
+          <Link href="/register" className={`${dark} mx-auto w-fit`}>Start a deal</Link>
         </div>
       </section>
     </>

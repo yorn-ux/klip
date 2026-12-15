@@ -1,13 +1,13 @@
 @import 'tailwindcss';
 
 @theme {
-  --color-ink: #121214;
-  --color-deep: #050505;
-  --color-paper: #f6f4f4;
-  --color-accent: #e0162b;
-  --color-brand: #a80d1e;
-  --color-line: #e4dfe0;
-  --font-display: 'Bricolage Grotesque Variable', system-ui, sans-serif;
+  --color-ink: #0f172a;
+  --color-deep: #0f172a;
+  --color-paper: #f8fafc;
+  --color-accent: #dc2626;
+  --color-brand: #1e293b;
+  --color-line: #e2e8f0;
+  --font-display: 'Figtree Variable', system-ui, sans-serif;
   --font-sans: 'Figtree Variable', system-ui, sans-serif;
 }
 
@@ -22,6 +22,7 @@ body {
 h1, h2, h3 {
   font-family: var(--font-display);
   letter-spacing: -0.02em;
+  font-weight: 600;
   text-wrap: balance;
 }
 
@@ -30,33 +31,15 @@ h1, h2, h3 {
   outline-offset: 2px;
 }
 
-/* The coin's trip: paid in, held, delivered, released. One 12s loop. */
-.coin { animation: coin 12s ease-in-out infinite; }
+/* The money's trip: paid in, held, released. */
+.coin { animation: coin 8s ease-in-out infinite; }
 @keyframes coin {
-  0%, 6% { left: 0%; }
-  22%, 68% { left: 50%; }
-  84%, 100% { left: 100%; }
-}
-
-.stage { opacity: 0; animation: stage 12s linear infinite; }
-@keyframes stage {
-  0% { opacity: 0; }
-  3%, 23% { opacity: 1; }
-  26%, 100% { opacity: 0; }
-}
-
-.parcel { animation: parcel 12s ease-in-out infinite; }
-@keyframes parcel {
-  0%, 46% { left: 100%; opacity: 0; }
-  50% { left: 100%; opacity: 1; }
-  66% { left: 0%; opacity: 1; }
-  72%, 100% { left: 0%; opacity: 0; }
+  0%, 8% { left: 0%; }
+  35%, 65% { left: 50%; }
+  92%, 100% { left: 100%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .coin { animation: none; left: 50%; }
-  .parcel { animation: none; opacity: 0; }
-  .stage { animation: none; opacity: 0; }
-  .stage:nth-child(2) { opacity: 1; }
 }

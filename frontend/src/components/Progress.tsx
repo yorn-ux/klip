@@ -14,7 +14,7 @@ export default function Progress({ status }: { status: string }) {
     <ol className="grid grid-cols-4 gap-1.5" aria-label="Deal progress">
       {STEPS.map((step, i) => (
         <li key={step} aria-current={i === done ? 'step' : undefined}>
-          <div className={`h-1.5 rounded-full transition-colors duration-700 ${i < done ? 'bg-brand' : 'bg-line'}`} />
+          <div className={`h-1.5 rounded-xl transition-colors duration-700 ${i < done ? 'bg-brand' : 'bg-line'}`} />
           <span className={`text-xs ${i < done ? 'font-semibold text-ink' : 'text-slate-400'}`}>{step}</span>
         </li>
       ))}

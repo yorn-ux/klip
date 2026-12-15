@@ -1,26 +1,14 @@
-import Scene from './Scene';
+import { ShieldCheck } from 'lucide-react';
 
-const POINTS = [
-  'Money is released only by the buyer, or by a dispute decision.',
-  'Payments are confirmed with Safaricom.',
-  'Klip never asks for your M-Pesa PIN.',
-];
-
-/** Sign-in pages: the form over the moving background. */
+/** Sign-in pages: the form on a soft background. */
 export default function AuthShell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="relative flex min-h-[80vh] items-center overflow-hidden bg-ink px-4 py-28">
-      <Scene />
-      <div className="relative mx-auto grid w-full max-w-4xl gap-10 md:grid-cols-2 md:items-center">
-        <div>{children}</div>
-        <ul className="space-y-4 text-white/85">
-          {POINTS.map((point) => (
-            <li key={point} className="flex gap-3">
-              <span aria-hidden="true" className="text-accent">✓</span>
-              {point}
-            </li>
-          ))}
-        </ul>
+    <div className="bg-gradient-to-br from-slate-50 via-white to-slate-50 px-4 py-16">
+      <div className="mx-auto w-full max-w-md rounded-2xl border border-slate-100 bg-white p-6 shadow-sm">
+        {children}
+        <p className="mt-5 flex items-center justify-center gap-2 rounded-xl bg-slate-50 py-2 text-xs text-slate-500">
+          <ShieldCheck size={14} /> Klip never asks for your M-Pesa PIN
+        </p>
       </div>
     </div>
   );

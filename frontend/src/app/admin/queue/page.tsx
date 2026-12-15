@@ -73,7 +73,7 @@ export default function Queue() {
 
   return (
     <>
-      <h1 className="text-3xl font-bold">Waiting for you</h1>
+      <h1 className="text-2xl font-bold">Waiting for you</h1>
       <Notice error={error} />
       {deals?.length === 0 && <p className="text-slate-600">Nothing to do.</p>}
       {deals?.map((deal) => <Task key={deal.id} deal={deal} reload={reload} />)}

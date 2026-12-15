@@ -29,7 +29,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           {TABS.map(([href, label]) => (
             <li key={href}>
               <Link href={href} aria-current={path === href ? 'page' : undefined}
-                className={`block whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-semibold ${
+                className={`block whitespace-nowrap rounded-xl px-4 py-1.5 text-sm font-semibold ${
                   path === href ? 'bg-accent text-white' : 'text-white/70'}`}>
                 {label}
               </Link>
