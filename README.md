@@ -34,6 +34,7 @@ To create a verified account or set a password (for testing, or before you have 
 
 ```bash
 cd backend
+pip install passlib pg8000
 python create_user.py you@example.com "Your Name"
 ```
 
