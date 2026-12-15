@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import '@fontsource-variable/bricolage-grotesque';
 import '@fontsource-variable/figtree';
+import Announcement from '@/components/Announcement';
 import Footer from '@/components/Footer';
 import Nav from './nav';
 import './globals.css';
@@ -15,6 +16,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body className="flex min-h-screen flex-col">
         <Nav />
+        <Announcement />
         <main className="flex-1">{children}</main>
         <Footer />
       </body>

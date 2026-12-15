@@ -16,6 +16,7 @@ export default function Footer() {
           <Link href="/#questions">Questions</Link>
         </nav>
         <nav className="flex flex-col gap-2">
+          <Link href="/help">Help</Link>
           <Link href="/disputes">Dispute rules</Link>
           <Link href="/terms">Terms of use</Link>
           <Link href="/privacy">Privacy</Link>

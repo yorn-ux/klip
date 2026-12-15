@@ -1,12 +1,12 @@
 @import 'tailwindcss';
 
 @theme {
-  --color-ink: #0b3432;
-  --color-deep: #072624;
-  --color-paper: #f1f5ef;
-  --color-gold: #f2b33d;
-  --color-leaf: #17805c;
-  --color-line: #d5e0d8;
+  --color-ink: #121214;
+  --color-deep: #050505;
+  --color-paper: #f6f4f4;
+  --color-accent: #e0162b;
+  --color-brand: #a80d1e;
+  --color-line: #e4dfe0;
   --font-display: 'Bricolage Grotesque Variable', system-ui, sans-serif;
   --font-sans: 'Figtree Variable', system-ui, sans-serif;
 }
@@ -15,7 +15,7 @@ html { scroll-behavior: smooth; }
 
 body {
   background: var(--color-paper);
-  color: #12201e;
+  color: var(--color-ink);
   font-family: var(--font-sans);
 }
 
@@ -26,7 +26,7 @@ h1, h2, h3 {
 }
 
 :focus-visible {
-  outline: 3px solid var(--color-gold);
+  outline: 3px solid var(--color-accent);
   outline-offset: 2px;
 }
 

@@ -28,7 +28,7 @@ function Register() {
   const verify = (e: React.FormEvent) => {
     e.preventDefault();
     run(async () => {
-      const data = await api<{ token: string }>('/auth/verify', { email, code });
+      const data = await api<{ token: string }>('/auth/verify', { email, code, password });
       setToken(data.token);
       router.push('/deals');
     });
@@ -41,6 +41,10 @@ function Register() {
         <p className="text-sm text-slate-600">Enter the 6-digit code sent to {email}.</p>
         <input className={input} inputMode="numeric" required minLength={6} maxLength={6} placeholder="Code"
           value={code} onChange={(e) => setCode(e.target.value.trim())} autoComplete="one-time-code" />
+        {unverified && (
+          <input className={input} type="password" required placeholder="Your password" value={password}
+            onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+        )}
         <Notice error={error} message={message} />
         <button className={`${button} w-full`} disabled={busy}>Verify</button>
         <button type="button" className="text-sm underline" disabled={busy}

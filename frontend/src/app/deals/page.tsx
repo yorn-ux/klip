@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api, Deal, money, STATUS_LABELS } from '@/lib/api';
-import Guilloche from '@/components/Guilloche';
+import Scene from '@/components/Scene';
 import Progress from '@/components/Progress';
 import { button, card, input, Notice, page, secondary, useAction, useUser } from '@/lib/ui';
 
@@ -68,16 +68,16 @@ export default function Deals() {
   return (
     <>
       <section className="relative overflow-hidden bg-ink text-white">
-        <Guilloche />
+        <Scene />
         <div className="relative mx-auto max-w-3xl px-4 py-8">
           <h1 className="text-3xl font-bold">Hello, {user.name.split(' ')[0]}</h1>
           <p className="mt-6 text-white/70">Held by Klip in your deals</p>
-          <p className="font-display text-5xl font-bold text-gold">{money(held)}</p>
+          <p className="font-display text-5xl font-bold text-accent">{money(held)}</p>
           <p className="mt-3 text-white/80">
             {waiting} {waiting === 1 ? 'deal needs' : 'deals need'} you, {completed} completed
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
-            <button className="rounded-full bg-gold px-5 py-2.5 font-bold text-deep" onClick={() => setOpen(!open)}>
+            <button className="rounded-full bg-accent px-5 py-2.5 font-bold text-white" onClick={() => setOpen(!open)}>
               {open ? 'Close' : 'New deal'}
             </button>
             {user.is_admin && <Link href="/admin" className="rounded-full border border-white/30 px-5 py-2.5">Admin</Link>}
@@ -150,7 +150,7 @@ export default function Deals() {
             </p>
             <Progress status={deal.status} />
             {nextStep(deal) && (
-              <p className="inline-block rounded-full bg-gold/25 px-3 py-1 text-sm font-semibold">
+              <p className="inline-block rounded-full bg-accent/25 px-3 py-1 text-sm font-semibold">
                 Your turn: {nextStep(deal)}
               </p>
             )}
