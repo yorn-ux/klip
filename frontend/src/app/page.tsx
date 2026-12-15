@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import FeeCalculator from '@/components/FeeCalculator';
 import FlowDemo from '@/components/FlowDemo';
-import Guilloche from '@/components/Guilloche';
+import Scene from '@/components/Scene';
 
 const STEPS = [
   ['Write the deal', 'Say what will be delivered, for how much and by when. Invite the other person by email.'],
@@ -36,14 +36,14 @@ const FAQ = [
   ['Does the other person need an account?', 'Yes, using the email you invite. It is how we know only they can accept.'],
 ];
 
-const primary = 'rounded-full bg-gold px-6 py-3 font-bold text-deep transition hover:brightness-110';
+const primary = 'rounded-full bg-accent px-6 py-3 font-bold text-white transition hover:brightness-110';
 
 export default function Home() {
   return (
     <>
       <section className="relative overflow-hidden bg-ink text-white">
-        <Guilloche />
-        <div className="relative mx-auto grid max-w-5xl gap-10 px-4 py-16 md:grid-cols-2 md:items-center md:py-24">
+        <Scene />
+        <div className="relative mx-auto grid max-w-5xl gap-10 px-4 py-28 md:grid-cols-2 md:items-center md:py-32">
           <div>
             <h1 className="text-4xl font-bold leading-[1.05] sm:text-6xl">
               Pay only when you get it. Deliver only when it’s paid.
@@ -62,10 +62,10 @@ export default function Home() {
 
       <section id="how" className="mx-auto max-w-5xl px-4 py-16">
         <h2 className="text-3xl font-bold text-ink">How a deal works</h2>
-        <ol className="mt-8 border-l-2 border-leaf/30">
+        <ol className="mt-8 border-l-2 border-brand/30">
           {STEPS.map(([title, text], i) => (
             <li key={title} className="relative pb-7 pl-10 last:pb-0">
-              <span className="absolute -left-4 flex h-8 w-8 items-center justify-center rounded-full bg-ink font-bold text-gold">
+              <span className="absolute -left-4 flex h-8 w-8 items-center justify-center rounded-full bg-ink font-bold text-accent">
                 {i + 1}
               </span>
               <h3 className="text-xl font-bold">{title}</h3>
@@ -110,7 +110,7 @@ export default function Home() {
             </li>
           ))}
         </ul>
-        <div className="mt-8 rounded-2xl bg-gold/20 p-6">
+        <div className="mt-8 rounded-2xl bg-accent/20 p-6">
           <h3 className="text-xl font-bold">Stay safe</h3>
           <p className="mt-2 max-w-2xl">
             Never pay the other person directly to “save the fee”, and do not send goods until the deal page says
@@ -135,7 +135,7 @@ export default function Home() {
       </section>
 
       <section className="relative overflow-hidden bg-ink py-20 text-center text-white">
-        <Guilloche />
+        <Scene />
         <div className="relative px-4">
           <h2 className="mb-6 text-3xl font-bold sm:text-4xl">Have a deal waiting?</h2>
           <Link href="/register" className={primary}>Start a deal</Link>

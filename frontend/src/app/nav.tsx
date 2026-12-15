@@ -20,12 +20,14 @@ export default function Nav() {
     <header className="sticky top-0 z-20 border-b border-white/10 bg-deep/95 text-white backdrop-blur">
       <nav className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
         <Link href={signedIn ? '/deals' : '/'} className="flex items-center gap-2 font-display text-xl font-bold">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gold text-deep">K</span>
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-white">K</span>
           Klip
         </Link>
         {signedIn ? (
           <div className="flex items-center gap-5 text-sm">
             <Link href="/deals">My deals</Link>
+            <Link href="/account">Account</Link>
+            <Link href="/help">Help</Link>
             <button className="text-white/70" onClick={() => { setToken(null); window.location.assign('/login'); }}>
               Sign out
             </button>
@@ -33,7 +35,7 @@ export default function Nav() {
         ) : (
           <div className="flex items-center gap-5 text-sm">
             <Link href="/login">Sign in</Link>
-            <Link href="/register" className="rounded-full bg-gold px-4 py-1.5 font-bold text-deep">Start a deal</Link>
+            <Link href="/register" className="rounded-full bg-accent px-4 py-1.5 font-bold text-white">Start a deal</Link>
           </div>
         )}
       </nav>

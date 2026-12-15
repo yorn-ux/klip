@@ -12,11 +12,11 @@ from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import or_, update
 from sqlalchemy.orm import Session
 
-from app import mpesa
+from app import mpesa, site
 from app.config import FEE_PERCENT
 from app.db import get_db
 from app.models import Account, Deal, Event, Payment, now
-from app.security import admin_account, current_account, is_admin
+from app.security import current_account, is_admin
 
 router = APIRouter(tags=["Deals"])
 
@@ -40,15 +40,6 @@ class PayIn(BaseModel):
 
 class ReasonIn(BaseModel):
     reason: str = Field(min_length=10, max_length=2000)
-
-
-class ResolveIn(BaseModel):
-    outcome: str = Field(pattern="^(release|refund)$")
-    note: str = Field(min_length=5, max_length=2000)
-
-
-class PayoutIn(BaseModel):
-    reference: str = Field(min_length=8, max_length=40)  # M-Pesa confirmation code
 
 
 def log(db: Session, deal_id: int, actor: str, note: str) -> None:
@@ -114,6 +105,11 @@ def view(db: Session, deal: Deal, role: str, account: Account, history: bool = F
 
 @router.post("/deals")
 def create(body: DealIn, account: Account = Depends(current_account), db: Session = Depends(get_db)):
+    if site.get(db, "deals_open") != "1":
+        raise HTTPException(503, "New deals are paused for now.")
+    unpaid = db.query(Deal).filter(Deal.creator_id == account.id, Deal.status.in_(("pending", "accepted")))
+    if unpaid.count() >= 20:
+        raise HTTPException(429, "You have 20 unpaid deals. Finish or cancel some first.")
     other = body.other_email.lower()
     if other == account.email:
         raise HTTPException(400, "The other person must be someone else.")
@@ -273,43 +269,8 @@ def comment(deal_id: int, body: ReasonIn, account: Account = Depends(current_acc
             db: Session = Depends(get_db)):
     """Evidence and messages, visible to both sides and the admin."""
     deal, role = get_deal(db, deal_id, account)
+    if db.query(Event).filter_by(deal_id=deal.id).count() >= 200:
+        raise HTTPException(429, "This deal has reached its message limit.")
     log(db, deal.id, account.email, body.reason)
     db.commit()
     return view(db, deal, role, account, history=True)
-
-
-@router.get("/admin/deals")
-def admin_queue(account: Account = Depends(admin_account), db: Session = Depends(get_db)):
-    """Everything waiting for the admin."""
-    extra = db.query(Payment.deal_id).filter(Payment.status == "extra")
-    deals = db.query(Deal).filter(
-        or_(Deal.status.in_(("disputed", "release_due", "refund_due")), Deal.id.in_(extra))
-    ).order_by(Deal.updated_at)
-    return [view(db, d, "admin", account) for d in deals]
-
-
-@router.post("/admin/deals/{deal_id}/resolve")
-def resolve(deal_id: int, body: ResolveIn, account: Account = Depends(admin_account),
-            db: Session = Depends(get_db)):
-    deal = db.get(Deal, deal_id)
-    if not deal:
-        raise HTTPException(404, "Deal not found.")
-    if account.email in (deal.buyer_email, deal.seller_email):
-        raise HTTPException(403, "You cannot judge your own deal.")
-    move(db, deal, ("disputed",), f"{body.outcome}_due", "Klip admin",
-         f"Decided to {body.outcome}: {body.note}")
-    return view(db, deal, "admin", account)
-
-
-@router.post("/admin/deals/{deal_id}/paid-out")
-def paid_out(deal_id: int, body: PayoutIn, account: Account = Depends(admin_account),
-             db: Session = Depends(get_db)):
-    """Record a payment the admin has already sent by M-Pesa."""
-    deal = db.get(Deal, deal_id)
-    if not deal or deal.status not in ("release_due", "refund_due"):
-        raise HTTPException(409, "Nothing is due on this deal.")
-    done = "released" if deal.status == "release_due" else "refunded"
-    reference = body.reference.strip().upper()
-    move(db, deal, (deal.status,), done, "Klip admin", f"Money {done}. M-Pesa code {reference}",
-         payout_reference=reference)
-    return view(db, deal, "admin", account)

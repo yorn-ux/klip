@@ -5,7 +5,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy.orm import Session
 
-from app import email
+from app import email, site
 from app.config import FRONTEND_URL
 from app.db import get_db
 from app.models import Account, now
@@ -31,6 +31,12 @@ class LoginIn(EmailIn):
 
 class VerifyIn(EmailIn):
     code: str = Field(min_length=6, max_length=6)
+    password: str = Field(max_length=100)
+
+
+class ChangeIn(BaseModel):
+    current: str = Field(max_length=100)
+    password: str = Field(min_length=8, max_length=100)
 
 
 class ResetIn(BaseModel):
@@ -43,7 +49,9 @@ def find(db: Session, address: str) -> Account | None:
 
 
 def session_for(account: Account) -> dict:
-    return {"token": make_token(account, "login", timedelta(days=1)), "user": profile(account)}
+    # The admin can move money, so that login ends sooner
+    lifetime = timedelta(hours=2) if is_admin(account) else timedelta(days=1)
+    return {"token": make_token(account, "login", lifetime), "user": profile(account)}
 
 
 def profile(account: Account) -> dict:
@@ -71,6 +79,8 @@ def register(body: RegisterIn, tasks: BackgroundTasks, db: Session = Depends(get
     if account and cooling_down(account):
         raise HTTPException(429, "A code was just sent. Wait a minute and try again.")
     if not account:
+        if site.get(db, "signups_open") != "1":
+            raise HTTPException(503, "New sign-ups are paused for now.")
         account = Account(email=body.email.lower())
         db.add(account)
     account.name = body.name.strip()
@@ -92,11 +102,34 @@ def verify(body: VerifyIn, db: Session = Depends(get_db)):
         account.failed_attempts += 1
         db.commit()
         raise wrong
+    # Someone else may have re-registered this email with their own password
+    if not passwords.verify(body.password, account.password_hash):
+        account.failed_attempts += 1
+        db.commit()
+        raise HTTPException(400, "Password does not match. Sign up again to get a new code.")
     account.is_verified = True
     account.code = None
     account.failed_attempts = 0
     db.commit()
     return session_for(account)
+
+
+@router.post("/change-password")
+def change_password(body: ChangeIn, account: Account = Depends(current_account),
+                    db: Session = Depends(get_db)):
+    if account.locked_until and account.locked_until > now():
+        raise HTTPException(429, "Too many wrong passwords. Try again in 15 minutes.")
+    if not passwords.verify(body.current, account.password_hash):
+        account.failed_attempts += 1
+        if account.failed_attempts >= MAX_ATTEMPTS:
+            account.locked_until = now() + timedelta(minutes=15)
+            account.failed_attempts = 0
+        db.commit()
+        raise HTTPException(400, "Your current password is wrong.")
+    account.password_hash = passwords.hash(body.password)
+    account.failed_attempts = 0
+    db.commit()
+    return session_for(account)  # every other device is signed out
 
 
 @router.post("/resend")

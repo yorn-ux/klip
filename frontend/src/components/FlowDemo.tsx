@@ -29,7 +29,7 @@ export default function FlowDemo() {
           <div className="parcel absolute z-20 -top-9 -translate-x-1/2 rounded-md bg-white px-2 py-0.5 text-xs font-semibold text-ink">
             Laptop
           </div>
-          <div className="coin absolute z-20 -top-3.5 flex h-7 w-7 -translate-x-1/2 items-center justify-center rounded-full bg-gold text-[10px] font-bold text-deep shadow-lg shadow-gold/40">
+          <div className="coin absolute z-20 -top-3.5 flex h-7 w-7 -translate-x-1/2 items-center justify-center rounded-full bg-accent text-[10px] font-bold text-white shadow-lg shadow-accent/50">
             KES
           </div>
         </div>

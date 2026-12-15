@@ -5,7 +5,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ.update(ENVIRONMENT="development", PAYMENTS_MODE="test", ADMIN_EMAIL="admin@ex.com",
-                  RESEND_API_KEY="", FRONTEND_URL="http://localhost:3000")
+                  RESEND_API_KEY="", RATE_LIMIT="off", FRONTEND_URL="http://localhost:3000")
 os.environ.setdefault("DATABASE_URL", f"sqlite:///{tempfile.mkdtemp()}/test.db")
 
 from fastapi.testclient import TestClient  # noqa: E402
@@ -32,7 +32,7 @@ P = "/api/v1"
 def signup(address):
     c.post(P + "/auth/register", json={"name": "Test User", "email": address, "password": "password123"})
     code = sent[-1][1].split("code is ")[1][:6]
-    token = c.post(P + "/auth/verify", json={"email": address, "code": code}).json()["token"]
+    token = c.post(P + "/auth/verify", json={"email": address, "code": code, "password": "password123"}).json()["token"]
     return {"Authorization": f"Bearer {token}"}
 
 
@@ -96,6 +96,41 @@ check("reset link works once", c.post(P + "/auth/reset", json={"token": token, "
 for _ in range(5):
     c.post(P + "/auth/login", json={"email": "buyer@ex.com", "password": "wrong"})
 check("guessing gets locked", c.post(P + "/auth/login", json={"email": "buyer@ex.com", "password": "newpassword1"}).status_code, 429)
+
+# admin tools and hardening
+boss = {"Authorization": "Bearer " + signup("boss2@ex.com")["Authorization"].split()[1]}
+check("normal user blocked from admin", c.get(P + "/admin/overview", headers=seller).status_code, 403)
+o = c.get(P + "/admin/overview", headers=admin).json()
+check("fees counted", o["fees_earned"], 300)
+check("search deals", len(c.get(P + "/admin/all-deals?q=laptop", headers=admin).json()), 2)
+check("payments listed", len(c.get(P + "/admin/payments", headers=admin).json()), 2)
+uid = [u for u in c.get(P + "/admin/users?q=stranger", headers=admin).json()], 
+uid = c.get(P + "/admin/users?q=x@ex", headers=admin).json()[0]["id"]
+post(f"/admin/users/{uid}/block", admin, {"blocked": True})
+check("blocked user is out", c.get(P + "/auth/me", headers=stranger).status_code, 401)
+post("/admin/settings", admin, {"signups_open": False, "deals_open": False, "announcement": "Back soon"})
+check("signups paused", c.post(P + "/auth/register", json={"name": "New", "email": "n@ex.com", "password": "password123"}).status_code, 503)
+check("new deals paused", post("/deals", seller, {"title": "Chair", "terms": "A wooden chair please", "amount": 500, "my_role": "seller", "other_email": "x@ex.com", "phone": "0712345678"}).status_code, 503)
+check("announcement shown", c.get(P + "/site").json()["announcement"], "Back soon")
+check("admin log kept", len(c.get(P + "/admin/log", headers=admin).json()) >= 4, True)
+post("/admin/settings", admin, {"signups_open": True, "deals_open": True, "announcement": ""})
+
+# pre-registration takeover: an attacker overwrites the password before the owner verifies
+c.post(P + "/auth/register", json={"name": "Owner", "email": "v@ex.com", "password": "ownerpass123"})
+app.auth.cooling_down = lambda account: False
+c.post(P + "/auth/register", json={"name": "Evil", "email": "v@ex.com", "password": "attackerpass1"})
+code = sent[-1][1].split("code is ")[1][:6]
+check("code with other password refused", c.post(P + "/auth/verify", json={"email": "v@ex.com", "code": code, "password": "ownerpass123"}).status_code, 400)
+
+r = c.post(P + "/auth/change-password", headers=seller, json={"current": "password123", "password": "changed12345"})
+check("change password", r.status_code, 200)
+check("other sessions end", c.get(P + "/auth/me", headers=seller).status_code, 401)
+check("security headers", c.get("/health").headers["x-frame-options"], "DENY")
+
+from app import ratelimit  # noqa: E402
+ratelimit.ENABLED = True
+codes = [c.post(P + "/auth/login", json={"email": "no@ex.com", "password": "x"}).status_code for _ in range(17)]
+check("rate limited", codes[-1], 429)
 
 print(f"{len(failures)} failures")
 sys.exit(1 if failures else 0)

@@ -49,7 +49,7 @@ export default function DealPage() {
     <div className={`${page} space-y-4`}>
       <Link href="/deals" className="text-sm underline">Back to my deals</Link>
       <div className={`${card} space-y-4`}>
-        <p className="inline-block rounded-full bg-gold/25 px-3 py-1 text-sm font-semibold">{STATUS_LABELS[status]}</p>
+        <p className="inline-block rounded-full bg-accent/25 px-3 py-1 text-sm font-semibold">{STATUS_LABELS[status]}</p>
         <h1 className="text-3xl font-bold text-ink">{deal.title}</h1>
         <p className="font-display text-4xl font-bold">{money(deal.amount)}</p>
         <Progress status={status} />
@@ -63,7 +63,7 @@ export default function DealPage() {
         </dl>
       </div>
 
-      <div className={`${card} space-y-3 border-t-4 border-gold`}>
+      <div className={`${card} space-y-3 border-t-4 border-accent`}>
         <h2 className="text-lg font-bold">What happens next</h2>
         {status === 'disputed' && <p className="text-sm">The money stays held while Klip reviews both sides.</p>}
         {(status === 'release_due' || status === 'refund_due') && (
@@ -152,7 +152,7 @@ export default function DealPage() {
         <h2 className="mb-3 text-lg font-bold">History</h2>
         <ul className="space-y-3 border-l-2 border-line text-sm">
           {deal.history?.map((event, i) => (
-            <li key={i} className="border-l-2 border-leaf -ml-0.5 pl-4">
+            <li key={i} className="border-l-2 border-brand -ml-0.5 pl-4">
               <span className="whitespace-pre-wrap">{event.note}</span>
               <span className="block text-xs text-slate-500">
                 {event.actor} · {new Date(event.at).toLocaleString('en-KE')}
