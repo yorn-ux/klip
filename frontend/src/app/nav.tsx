@@ -1,6 +1,7 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
+import { Menu, X } from 'lucide-react';
 import Link from 'next/link';
 import { getToken, setToken } from '@/lib/api';
 
@@ -13,7 +14,13 @@ function subscribe(onChange: () => void) {
   };
 }
 
+function signOut() {
+  setToken(null);
+  window.location.assign('/login');
+}
+
 export default function Nav() {
+  const [menu, setMenu] = useState(false);
   const signedIn = useSyncExternalStore(subscribe, () => Boolean(getToken()), () => false);
 
   return (
@@ -24,12 +31,17 @@ export default function Nav() {
           KLIP
         </Link>
         {signedIn ? (
-          <div className="flex items-center gap-5 text-sm font-medium text-slate-600">
-            <Link href="/deals">My deals</Link>
-            <Link href="/account">Account</Link>
-            <Link href="/help">Help</Link>
-            <button onClick={() => { setToken(null); window.location.assign('/login'); }}>Sign out</button>
-          </div>
+          <>
+            <div className="hidden items-center gap-5 text-sm font-medium text-slate-600 sm:flex">
+              <Link href="/deals">My deals</Link>
+              <Link href="/account">Account</Link>
+              <Link href="/help">Help</Link>
+              <button onClick={signOut}>Sign out</button>
+            </div>
+            <button className="rounded-xl p-2 sm:hidden" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>
+              {menu ? <X size={22} /> : <Menu size={22} />}
+            </button>
+          </>
         ) : (
           <div className="flex items-center gap-4 text-sm font-medium">
             <Link href="/login" className="text-slate-600">Sign in</Link>
@@ -37,6 +49,14 @@ export default function Nav() {
           </div>
         )}
       </nav>
+      {signedIn && menu && (
+        <div className="space-y-1 border-t border-slate-100 px-4 py-3 sm:hidden" onClick={() => setMenu(false)}>
+          {[['/deals', 'My deals'], ['/account', 'Account'], ['/help', 'Help']].map(([href, label]) => (
+            <Link key={href} href={href} className="block rounded-xl px-3 py-3 text-slate-700">{label}</Link>
+          ))}
+          <button className="block w-full rounded-xl px-3 py-3 text-left text-accent" onClick={signOut}>Sign out</button>
+        </div>
+      )}
     </header>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { Zap } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { api, Deal, money, STATUS_LABELS } from '@/lib/api';
 import Progress from '@/components/Progress';
@@ -34,7 +35,7 @@ export default function Deals() {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(blank);
   const [loadError, setLoadError] = useState('');
-  const [filter, setFilter] = useState<keyof typeof FILTERS>('Open');
+  const [showAll, setShowAll] = useState(false);
   const { busy, error, run } = useAction();
 
   useEffect(() => {
@@ -60,28 +61,36 @@ export default function Deals() {
   if (!user) return <div className={page}><Notice error={userError} /></div>;
 
   const held = (deals || []).filter((d) => HELD.includes(d.status)).reduce((sum, d) => sum + d.amount, 0);
-  const waiting = (deals || []).filter(FILTERS['Needs you']).length;
-  const completed = (deals || []).filter((d) => d.status === 'released').length;
-  const shown = deals?.filter(FILTERS[filter]);
+  const shown = deals?.filter((d) => (showAll ? true : FILTERS.Open(d)));
+  const today = new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  const first = user.name.split(' ')[0];
 
   return (
     <>
-      <section className="border-b border-line bg-white">
-        <div className="mx-auto max-w-3xl px-4 py-6">
-          <h1 className="text-2xl font-bold">Hello, {user.name.split(' ')[0]}</h1>
-          <p className="mt-4 text-slate-500">Held by Klip in your deals</p>
-          <p className="font-display text-3xl font-bold text-accent">{money(held)}</p>
-          <p className="mt-1 text-slate-600">
-            {waiting} {waiting === 1 ? 'deal needs' : 'deals need'} you, {completed} completed
-          </p>
-          <div className="mt-4 flex flex-wrap gap-3">
-            <button className="rounded-xl bg-ink px-5 py-2.5 font-medium text-white" onClick={() => setOpen(!open)}>
-              {open ? 'Close' : 'New deal'}
-            </button>
-            {user.is_admin && <Link href="/admin" className="rounded-xl border border-line px-5 py-2.5">Admin</Link>}
+      <div className="mx-auto max-w-3xl px-4 pt-8">
+        <h1 className="text-2xl font-bold">Dashboard</h1>
+        <p className="mt-1 text-sm text-slate-400">{today}</p>
+        <div className="mt-8 flex items-center justify-between px-2">
+          <div className="flex items-center gap-3">
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent text-white"><Zap size={22} /></span>
+            <span className="text-xl font-semibold">Klip</span>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-accent font-semibold text-white">
+              {first[0]?.toUpperCase()}
+            </span>
+            <span className="font-medium text-slate-700">{first}</span>
           </div>
         </div>
-      </section>
+        <section className="mt-6 rounded-3xl border border-slate-100 bg-white p-6 shadow-sm">
+          <p className="text-slate-500">Welcome back,</p>
+          <p className="mt-1 text-2xl font-semibold">{user.name}</p>
+          <div className="mt-5 border-t border-slate-100 pt-5">
+            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Held by Klip</p>
+            <p className="mt-1 text-4xl font-semibold tracking-tight">{money(held)}</p>
+          </div>
+        </section>
+      </div>
 
       <div className={`${page} space-y-4`}>
         {open && (
@@ -117,23 +126,19 @@ export default function Deals() {
           </form>
         )}
 
-        <div className="flex gap-2">
-          {(Object.keys(FILTERS) as (keyof typeof FILTERS)[]).map((name) => (
-            <button key={name} aria-pressed={filter === name} onClick={() => setFilter(name)}
-              className={`rounded-xl px-4 py-1.5 text-sm font-semibold ${filter === name ? 'bg-ink text-white' : 'text-slate-600'}`}>
-              {name}
-            </button>
-          ))}
+        <div className="flex items-center justify-between pt-2">
+          <h2 className="text-lg font-semibold">{showAll ? 'All deals' : 'Active deals'}</h2>
+          <button className="font-medium text-accent" onClick={() => setShowAll(!showAll)}>
+            {showAll ? 'Active only' : 'View all'}
+          </button>
         </div>
 
         <Notice error={loadError} />
         {!deals && !loadError && <p className="text-slate-500">Loading your deals...</p>}
         {shown?.length === 0 && (
-          <div className={`${card} text-center`}>
-            <p className="font-display text-lg font-bold">Nothing here yet</p>
-            <p className="text-slate-600">
-              {filter === 'Open' ? 'Press New deal to start one and invite the other person.' : 'No deals match this view.'}
-            </p>
+          <div className={`${card} py-10 text-center`}>
+            <p className="text-lg text-slate-500">No active deals</p>
+            <button className="mt-3 font-medium text-accent" onClick={() => setOpen(true)}>Create your first deal →</button>
           </div>
         )}
         {shown?.map((deal) => (
@@ -148,12 +153,18 @@ export default function Deals() {
             </p>
             <Progress status={deal.status} />
             {nextStep(deal) && (
-              <p className="inline-block rounded-xl bg-accent/25 px-3 py-1 text-sm font-semibold">
+              <p className="inline-block rounded-xl bg-accent/10 px-3 py-1 text-sm font-semibold text-accent">
                 Your turn: {nextStep(deal)}
               </p>
             )}
           </Link>
         ))}
+        <div className="flex flex-wrap gap-3 pb-6">
+          <button className="rounded-xl bg-accent px-5 py-3 font-medium text-white" onClick={() => setOpen(!open)}>
+            {open ? 'Close form' : 'New deal'}
+          </button>
+          {user.is_admin && <Link href="/admin" className="rounded-xl border border-line bg-white px-5 py-3 font-medium">Admin</Link>}
+        </div>
       </div>
     </>
   );
