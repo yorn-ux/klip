@@ -56,6 +56,12 @@ def main() -> None:
             "code = NULL, failed_attempts = 0, locked_until = NULL WHERE email = :email",
             hashed=hashed, email=email,
         )
+        # Lost your phone? Running this also turns off two-step sign-in, so you can set it up again
+        try:
+            db.run("UPDATE accounts SET totp_on = FALSE, totp_secret = NULL, totp_last = NULL WHERE email = :email",
+                   email=email)
+        except Exception:
+            pass  # the app has not been updated yet, so there is nothing to turn off
         action = "Updated"
     else:
         db.run(

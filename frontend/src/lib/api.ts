@@ -4,6 +4,8 @@ export interface User {
   email: string;
   name: string;
   is_admin: boolean;
+  two_step: boolean;
+  admin_needs_two_step: boolean;
 }
 
 export interface Deal {
@@ -19,6 +21,7 @@ export interface Deal {
   my_role: 'buyer' | 'seller' | 'admin';
   created_by_me: boolean;
   dispute_reason: string | null;
+  auto_release_at?: string;
   buyer_phone?: string | null;
   seller_phone?: string | null;
   extra_payments?: string[];

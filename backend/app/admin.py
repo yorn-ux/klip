@@ -6,7 +6,8 @@ from sqlalchemy.orm import Session
 
 from app import config, site
 from app.db import get_db
-from app.deals import confirm_payments, move, view
+from app import notify
+from app.deals import confirm_payments, move, sweep, view
 from app.models import Account, AdminLog, Deal, Payment
 from app.security import admin_account, is_admin
 
@@ -47,6 +48,7 @@ def find_deal(db: Session, deal_id: int) -> Deal:
 
 @router.get("/overview")
 def overview(account: Account = Depends(admin_account), db: Session = Depends(get_db)):
+    sweep(db)
     statuses = dict(db.query(Deal.status, func.count(Deal.id)).group_by(Deal.status).all())
     held = db.query(func.coalesce(func.sum(Deal.amount), 0)).filter(Deal.status.in_(HELD)).scalar()
     fees = db.query(func.coalesce(func.sum(Deal.fee), 0)).filter(Deal.status == "released").scalar()
@@ -69,6 +71,7 @@ def overview(account: Account = Depends(admin_account), db: Session = Depends(ge
 
 @router.get("/deals")
 def queue(account: Account = Depends(admin_account), db: Session = Depends(get_db)):
+    sweep(db)
     """Everything waiting for the admin."""
     extra = db.query(Payment.deal_id).filter(Payment.status == "extra")
     deals = db.query(Deal).filter(
@@ -181,6 +184,8 @@ def resolve(deal_id: int, body: ResolveIn, account: Account = Depends(admin_acco
     record(db, account, f"Deal #{deal.id}: decided to {body.outcome}. {body.note}")
     move(db, deal, ("disputed",), f"{body.outcome}_due", "Klip admin",
          f"Decided to {body.outcome}: {body.note}")
+    notify.tell(deal, "Klip decided your dispute", f"Decision: {body.outcome} the money. {body.note}",
+                deal.buyer_email, deal.seller_email)
     return view(db, deal, "admin", account)
 
 
@@ -198,4 +203,6 @@ def paid_out(deal_id: int, body: PayoutIn, account: Account = Depends(admin_acco
     record(db, account, f"Deal #{deal.id}: {done}, M-Pesa code {reference}")
     move(db, deal, (deal.status,), done, "Klip admin", f"Money {done}. M-Pesa code {reference}",
          payout_reference=reference)
+    notify.tell(deal, f"Money {done}", f"The money was {done} by M-Pesa. Code: {reference}.",
+                deal.seller_email if done == "released" else deal.buyer_email)
     return view(db, deal, "admin", account)

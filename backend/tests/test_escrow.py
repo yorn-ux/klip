@@ -5,7 +5,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ.update(ENVIRONMENT="development", PAYMENTS_MODE="test", ADMIN_EMAIL="admin@ex.com",
-                  RESEND_API_KEY="", RATE_LIMIT="off", FRONTEND_URL="http://localhost:3000")
+                  RESEND_API_KEY="", RATE_LIMIT="off", FRONTEND_URL="http://localhost:3000", CRON_SECRET="cron-test")
 os.environ.setdefault("DATABASE_URL", f"sqlite:///{tempfile.mkdtemp()}/test.db")
 
 from fastapi.testclient import TestClient  # noqa: E402
@@ -126,6 +126,58 @@ r = c.post(P + "/auth/change-password", headers=seller, json={"current": "passwo
 check("change password", r.status_code, 200)
 check("other sessions end", c.get(P + "/auth/me", headers=seller).status_code, 401)
 check("security headers", c.get("/health").headers["x-frame-options"], "DENY")
+
+# two-step sign-in
+import app.security  # noqa: E402
+from app import totp  # noqa: E402
+r = post("/auth/2fa/setup", admin).json()
+secret = r["secret"]
+check("setup gives an authenticator link", r["uri"].startswith("otpauth://totp/Klip:"), True)
+check("wrong code refused", post("/auth/2fa/enable", admin, {"code": "000000"}).status_code, 400)
+step = int(__import__("time").time()) // 30
+check("right code turns it on", post("/auth/2fa/enable", admin, {"code": totp._code(secret, step)}).json()["two_step"], True)
+check("login asks for the code", c.post(P + "/auth/login", json={"email": "admin@ex.com", "password": "password123"}).json(), {"needs_code": True})
+check("wrong login code", c.post(P + "/auth/login", json={"email": "admin@ex.com", "password": "password123", "code": "123456"}).status_code, 401)
+check("used code refused (replay)", c.post(P + "/auth/login", json={"email": "admin@ex.com", "password": "password123", "code": totp._code(secret, step)}).status_code, 401)
+nxt = c.post(P + "/auth/login", json={"email": "admin@ex.com", "password": "password123", "code": totp._code(secret, step + 1)})
+check("next code signs in", nxt.status_code, 200)
+app.security.REQUIRE_ADMIN_2FA = True
+check("admin with 2FA allowed", c.get(P + "/admin/overview", headers=admin).status_code, 200)
+app.security.REQUIRE_ADMIN_2FA = False
+
+# admin must use two-step sign-in when it is required
+app.security.REQUIRE_ADMIN_2FA = True
+from app.db import SessionLocal  # noqa: E402
+from app.models import Account  # noqa: E402
+with SessionLocal() as s:
+    acct = s.query(Account).filter_by(email="admin@ex.com").first()
+    acct.totp_on = False
+    s.commit()
+check("admin without 2FA refused", c.get(P + "/admin/overview", headers=admin).status_code, 403)
+app.security.REQUIRE_ADMIN_2FA = False
+
+# notifications and automatic release
+buyer, sell2 = signup("b2@ex.com"), signup("s2@ex.com")
+sent.clear()
+n = post("/deals", buyer, {"title": "Phone", "terms": "A used phone in good shape", "amount": 3000, "my_role": "buyer", "other_email": "s2@ex.com"}).json()
+check("other side is emailed", any(m[0] == "s2@ex.com" for m in sent), True)
+nu = f"/deals/{n['id']}"
+import app.deals  # noqa: E402
+from app.models import Deal  # noqa: E402
+from datetime import timedelta  # noqa: E402
+post(nu + "/accept", sell2, {"phone": "0112000111"})
+post(nu + "/pay", buyer, {"phone": "254712345678"})
+post(nu + "/check-payment", buyer)
+check("delivered", post(nu + "/deliver", sell2).json()["status"], "delivered")
+check("auto-release time shown", "auto_release_at" in c.get(P + nu, headers=buyer).json(), True)
+check("not released early", c.get(P + nu, headers=buyer).json()["status"], "delivered")
+with SessionLocal() as s:
+    d = s.get(Deal, n["id"])
+    d.updated_at = d.updated_at - timedelta(days=4)
+    s.commit()
+check("silent buyer: released", c.get(P + nu, headers=buyer).json()["status"], "release_due")
+check("sweep needs the secret", c.post(P + "/internal/sweep").status_code, 404)
+check("sweep works with it", c.post(P + "/internal/sweep", headers={"X-Cron-Secret": "cron-test"}).status_code, 200)
 
 from app import ratelimit  # noqa: E402
 ratelimit.ENABLED = True

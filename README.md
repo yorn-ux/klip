@@ -49,6 +49,9 @@ Backend (Render), from `backend/`: `gunicorn -k uvicorn.workers.UvicornWorker ma
 | `FRONTEND_URL` | Your site, no trailing slash |
 | `CORS_ALLOWED_ORIGINS` | Only if different from `FRONTEND_URL` |
 | `ADMIN_EMAIL` | The account with this email is the admin |
+| `REQUIRE_ADMIN_2FA` | `1` (default): the admin area stays locked until the admin turns on two-step sign-in in Account |
+| `AUTO_RELEASE_DAYS` | `3` (default). Days of buyer silence after delivery before the money is released to the seller. `0` turns it off |
+| `CRON_SECRET` | Long random text. Lets a free timer call the sweep (see below). Leave empty to switch off |
 | `RATE_LIMIT` | Leave unset. `off` disables the request limit (for tests only) |
 | `FEE_PERCENT` | Klip's fee, default 2 |
 | `RESEND_API_KEY`, `RESEND_FROM_EMAIL` | Email (needs a verified domain to reach other people) |
@@ -82,4 +85,9 @@ Sign in with the admin email and open `/admin`.
 
 - Admin sessions last 2 hours, others 1 day. Changing the password ends other sessions.
 - Repeated requests from one address are refused for a minute. Each server worker counts separately, so this slows abuse rather than stopping it.
-- Not yet in place: a second sign-in step for the admin. Add it before handling large sums.
+- The admin must use an authenticator app (Account page). Lost your phone? Run `python create_user.py <admin email>` and set a password: it also turns two-step sign-in off, so you can set it up again.
+- People get emails when a deal needs them (invite, accepted, money held, delivered, released, dispute, payout due). They only arrive once a domain is verified in Resend.
+
+## Automatic release
+
+If a buyer says nothing for `AUTO_RELEASE_DAYS` after the seller marks a deal delivered, the deal moves to "release due" and an email asks the admin to send the money. This runs whenever a deal, the dashboard or the admin queue is opened. To make it run on its own, set `CRON_SECRET` on Render and add a free timer at cron-job.org: every hour, `POST https://YOUR-API/api/v1/internal/sweep`, with the header `X-Cron-Secret: <the same secret>`.

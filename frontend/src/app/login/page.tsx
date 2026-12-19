@@ -11,13 +11,19 @@ function Login() {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [needsCode, setNeedsCode] = useState(false);
   const { busy, error, run } = useAction();
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     run(async () => {
       try {
-        const data = await api<{ token: string }>('/auth/login', { email, password });
+        const data = await api<{ token?: string; needs_code?: boolean }>('/auth/login', { email, password, code: code || undefined });
+        if (data.needs_code || !data.token) {
+          setNeedsCode(true);
+          return;
+        }
         setToken(data.token);
         router.push('/deals');
       } catch (err) {
@@ -37,6 +43,11 @@ function Login() {
         onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
       <input className={input} type="password" required placeholder="Password" value={password}
         onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+      {needsCode && (
+        <input className={input} inputMode="numeric" autoComplete="one-time-code" required autoFocus maxLength={6}
+          placeholder="6-digit code from your authenticator app" value={code}
+          onChange={(e) => setCode(e.target.value.replace(/\s/g, ''))} />
+      )}
       <Notice error={error} />
       <button className={`${button} w-full`} disabled={busy}>{busy ? 'Signing in...' : 'Sign in'}</button>
       <p className="flex justify-between text-sm">

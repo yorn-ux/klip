@@ -70,6 +70,13 @@ export default function DealPage() {
           <p className="text-sm">Our team sends this by M-Pesa. The code appears in the history once it is sent.</p>
         )}
         {status === 'delivered' && role === 'seller' && <p className="text-sm">Waiting for the buyer to check and release.</p>}
+        {status === 'delivered' && deal.auto_release_at && (
+          <p className="text-sm text-slate-600">
+            If the buyer says nothing, the money is released to the seller on{' '}
+            {new Date(deal.auto_release_at).toLocaleDateString('en-KE', { day: 'numeric', month: 'long' })}.
+            The buyer can open a dispute before then.
+          </p>
+        )}
         {status === 'funded' && role === 'buyer' && <p className="text-sm">Your money is held. Wait for delivery.</p>}
         {['released', 'refunded', 'cancelled'].includes(status) && <p className="text-sm">This deal is finished.</p>}
         {status === 'pending' && deal.created_by_me && (

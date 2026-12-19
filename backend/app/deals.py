@@ -12,8 +12,8 @@ from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import or_, update
 from sqlalchemy.orm import Session
 
-from app import mpesa, site
-from app.config import FEE_PERCENT
+from app import mpesa, notify, site
+from app.config import AUTO_RELEASE_DAYS, FEE_PERCENT
 from app.db import get_db
 from app.models import Account, Deal, Event, Payment, now
 from app.security import current_account, is_admin
@@ -61,6 +61,31 @@ def move(db: Session, deal: Deal, from_status: tuple, to: str, actor: str, note:
     db.refresh(deal)
 
 
+def auto_release(db: Session, deal: Deal) -> None:
+    """If the buyer has said nothing for a few days after delivery, the seller is paid."""
+    if not AUTO_RELEASE_DAYS or deal.status != "delivered":
+        return
+    if deal.updated_at > now() - timedelta(days=AUTO_RELEASE_DAYS):
+        return
+    try:
+        move(db, deal, ("delivered",), "release_due", "Klip (automatic)",
+             f"The buyer did not answer for {AUTO_RELEASE_DAYS} days after delivery, so the money was released to the seller")
+    except HTTPException:
+        return  # someone else changed it first
+    notify.tell(deal, "Klip released the money", "The buyer did not respond in time, so the money goes to the seller.",
+                deal.buyer_email, deal.seller_email)
+    notify.tell_admin(deal, "Payout due", f"Deal #{deal.id} is waiting for you to send the money to the seller.")
+
+
+def sweep(db: Session) -> int:
+    """Run the automatic rules on every deal that could be affected."""
+    cutoff = now() - timedelta(days=AUTO_RELEASE_DAYS)
+    due = db.query(Deal).filter(Deal.status == "delivered", Deal.updated_at <= cutoff).all() if AUTO_RELEASE_DAYS else []
+    for deal in due:
+        auto_release(db, deal)
+    return len(due)
+
+
 def get_deal(db: Session, deal_id: int, account: Account) -> tuple[Deal, str]:
     deal = db.get(Deal, deal_id)
     role = None
@@ -95,6 +120,8 @@ def view(db: Session, deal: Deal, role: str, account: Account, history: bool = F
         data["extra_payments"] = [
             p.phone for p in db.query(Payment).filter_by(deal_id=deal.id, status="extra")
         ]
+    if deal.status == "delivered" and AUTO_RELEASE_DAYS:
+        data["auto_release_at"] = (deal.updated_at + timedelta(days=AUTO_RELEASE_DAYS)).isoformat() + "Z"
     if history:
         events = db.query(Event).filter_by(deal_id=deal.id).order_by(Event.id)
         data["history"] = [
@@ -128,6 +155,7 @@ def create(body: DealIn, account: Account = Depends(current_account), db: Sessio
     db.flush()
     log(db, deal.id, account.email, "Created the deal")
     db.commit()
+    notify.tell(deal, "You have a Klip deal to review", f"{account.name} created a deal with you. Sign in with this email to read the terms and accept.", other)
     return view(db, deal, body.my_role, account)
 
 
@@ -135,13 +163,16 @@ def create(body: DealIn, account: Account = Depends(current_account), db: Sessio
 def my_deals(account: Account = Depends(current_account), db: Session = Depends(get_db)):
     deals = db.query(Deal).filter(
         or_(Deal.buyer_email == account.email, Deal.seller_email == account.email)
-    ).order_by(Deal.updated_at.desc())
+    ).order_by(Deal.updated_at.desc()).all()
+    for d in deals:
+        auto_release(db, d)
     return [view(db, d, "buyer" if d.buyer_email == account.email else "seller", account) for d in deals]
 
 
 @router.get("/deals/{deal_id}")
 def one(deal_id: int, account: Account = Depends(current_account), db: Session = Depends(get_db)):
     deal, role = get_deal(db, deal_id, account)
+    auto_release(db, deal)
     return view(db, deal, role, account, history=True)
 
 
@@ -157,6 +188,8 @@ def accept(deal_id: int, body: AcceptIn, account: Account = Depends(current_acco
             raise HTTPException(400, "Add the M-Pesa number you want to be paid on.")
         values["seller_phone"] = mpesa.normalize_phone(body.phone)
     move(db, deal, ("pending",), "accepted", account.email, "Accepted the terms", **values)
+    notify.tell(deal, "Your Klip deal was accepted", "The terms were accepted. The buyer can now pay.",
+                deal.buyer_email, deal.seller_email)
     return view(db, deal, role, account, history=True)
 
 
@@ -168,6 +201,8 @@ def cancel(deal_id: int, account: Account = Depends(current_account), db: Sessio
     if confirm_payments(db, deal):
         raise HTTPException(409, "The money has arrived, so this can no longer be cancelled.")
     move(db, deal, ("pending", "accepted"), "cancelled", account.email, "Cancelled the deal")
+    notify.tell(deal, "A Klip deal was cancelled", f"{account.name} cancelled this deal.",
+                deal.buyer_email, deal.seller_email)
     return view(db, deal, role, account, history=True)
 
 
@@ -188,6 +223,8 @@ def confirm_payments(db: Session, deal: Deal) -> bool:
             ).rowcount
             if funded:
                 log(db, deal.id, "M-Pesa", f"Received KES {deal.amount:,}. Klip is holding it.")
+                notify.tell(deal, "Money is held: you can deliver", "The buyer has paid and Klip is holding the money. Deliver now, then mark it delivered.",
+                            deal.seller_email)
             else:
                 db.execute(update(Payment).where(Payment.id == payment.id).values(status="extra"))
                 log(db, deal.id, "M-Pesa", "Received an extra payment that must be refunded")
@@ -242,6 +279,9 @@ def deliver(deal_id: int, account: Account = Depends(current_account), db: Sessi
     deal, role = get_deal(db, deal_id, account)
     require(role, "seller")
     move(db, deal, ("funded",), "delivered", account.email, "Marked as delivered")
+    notify.tell(deal, "Check your delivery", f"The seller says this is delivered. Check it, then release the money or open a dispute. If you say nothing for {AUTO_RELEASE_DAYS} days, the money is released to the seller."
+                if AUTO_RELEASE_DAYS else "The seller says this is delivered. Check it, then release the money or open a dispute.",
+                deal.buyer_email)
     return view(db, deal, role, account, history=True)
 
 
@@ -250,6 +290,8 @@ def release(deal_id: int, account: Account = Depends(current_account), db: Sessi
     deal, role = get_deal(db, deal_id, account)
     require(role, "buyer")
     move(db, deal, ("funded", "delivered"), "release_due", account.email, "Released the money to the seller")
+    notify.tell(deal, "The buyer released your money", "Your payment is on its way to your M-Pesa.", deal.seller_email)
+    notify.tell_admin(deal, "Payout due", f"Deal #{deal.id} is waiting for you to send the money to the seller.")
     return view(db, deal, role, account, history=True)
 
 
@@ -261,6 +303,9 @@ def dispute(deal_id: int, body: ReasonIn, account: Account = Depends(current_acc
         raise HTTPException(403, "Only the buyer or seller can open a dispute.")
     move(db, deal, ("funded", "delivered"), "disputed", account.email,
          f"Opened a dispute: {body.reason}", dispute_reason=body.reason)
+    other = deal.seller_email if role == "buyer" else deal.buyer_email
+    notify.tell(deal, "A dispute was opened on your deal", "Open the deal and add your side with proof.", other)
+    notify.tell_admin(deal, "Dispute to decide", f"Deal #{deal.id} is in dispute.")
     return view(db, deal, role, account, history=True)
 
 
