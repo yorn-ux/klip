@@ -1,5 +1,6 @@
 """Money coming in. Payouts are sent by hand by the admin and recorded."""
 import base64
+import logging
 import re
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -8,6 +9,8 @@ import httpx
 from fastapi import HTTPException
 
 from app import config
+
+logger = logging.getLogger("klip.mpesa")
 
 
 def normalize_phone(phone: str) -> str:
@@ -44,6 +47,8 @@ def _call(path: str, body: dict) -> dict:
                   "Timestamp": timestamp, **body},
             timeout=30,
         )
+        # Safaricom's own words explain a refusal. The body holds no keys or passwords.
+        logger.info("Safaricom %s answered %s: %s", path, response.status_code, response.text[:500])
         return response.json()
     except (httpx.HTTPError, ValueError, KeyError):
         raise HTTPException(502, "Could not reach M-Pesa. Try again.")
@@ -79,7 +84,9 @@ def request_payment(phone: str, amount: int, deal_id: int) -> str:
         "TransactionDesc": "Klip escrow",
     })
     if result.get("ResponseCode") != "0":
-        raise HTTPException(502, result.get("errorMessage") or "M-Pesa refused the request.")
+        reason = result.get("errorMessage") or result.get("ResponseDescription") or "M-Pesa refused the request."
+        code = result.get("errorCode")
+        raise HTTPException(502, f"M-Pesa said: {reason}" + (f" ({code})" if code else ""))
     return result["CheckoutRequestID"]
 
 
