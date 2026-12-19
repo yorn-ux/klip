@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, LargeBinary, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -90,3 +90,42 @@ class AdminLog(Base):
     actor: Mapped[str] = mapped_column(String(255))
     action: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+
+class RateHit(Base):
+    """Request counters shared by every server process."""
+    __tablename__ = "rate_hits"
+
+    key: Mapped[str] = mapped_column(String(100), primary_key=True)
+    count: Mapped[int] = mapped_column(Integer, default=0)
+    expires: Mapped[datetime] = mapped_column(DateTime, index=True)
+
+
+class Evidence(Base):
+    """A photo added to a deal by the buyer or seller."""
+    __tablename__ = "evidence"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    deal_id: Mapped[int] = mapped_column(ForeignKey("deals.id"), index=True)
+    uploader: Mapped[str] = mapped_column(String(255))
+    mime: Mapped[str] = mapped_column(String(20))
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+
+class Payout(Base):
+    """One attempt to send money out by M-Pesa. At most one per deal: never repeated by itself."""
+    __tablename__ = "payouts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    deal_id: Mapped[int] = mapped_column(ForeignKey("deals.id"), unique=True)
+    kind: Mapped[str] = mapped_column(String(10))  # release or refund
+    phone: Mapped[str] = mapped_column(String(12))
+    amount: Mapped[int] = mapped_column(Integer)
+    originator_id: Mapped[str] = mapped_column(String(60), unique=True)
+    # sending, sent (waiting for Safaricom), paid, failed (safe to retry), unknown (check M-Pesa first)
+    status: Mapped[str] = mapped_column(String(10), default="sending")
+    receipt: Mapped[str | None] = mapped_column(String(40))
+    detail: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=now, onupdate=now)

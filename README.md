@@ -52,6 +52,10 @@ Backend (Render), from `backend/`: `gunicorn -k uvicorn.workers.UvicornWorker ma
 | `REQUIRE_ADMIN_2FA` | `1` (default): the admin area stays locked until the admin turns on two-step sign-in in Account |
 | `AUTO_RELEASE_DAYS` | `3` (default). Days of buyer silence after delivery before the money is released to the seller. `0` turns it off |
 | `CRON_SECRET` | Long random text. Lets a free timer call the sweep (see below). Leave empty to switch off |
+| `PAYOUTS_MODE` | `manual` (default): you send payouts by hand. `b2c`: Klip can send through Safaricom |
+| `PAYOUTS_AUTO` | `0` (default): the admin presses "Send through M-Pesa". `1`: it starts by itself when money is due |
+| `MPESA_B2C_INITIATOR`, `MPESA_B2C_CREDENTIAL`, `MPESA_B2C_SHORTCODE` | From your Safaricom B2C approval (the credential is the encrypted initiator password) |
+| `MPESA_B2C_TOKEN` | Long random text (24+ characters). Becomes part of the address Safaricom reports results to |
 | `RATE_LIMIT` | Leave unset. `off` disables the request limit (for tests only) |
 | `FEE_PERCENT` | Klip's fee, default 2 |
 | `RESEND_API_KEY`, `RESEND_FROM_EMAIL` | Email (needs a verified domain to reach other people) |
@@ -84,10 +88,23 @@ Sign in with the admin email and open `/admin`.
 ## Security
 
 - Admin sessions last 2 hours, others 1 day. Changing the password ends other sessions.
-- Repeated requests from one address are refused for a minute. Each server worker counts separately, so this slows abuse rather than stopping it.
+- Repeated requests from one address are refused for a minute. The counters live in the database, so all workers share them. There is also a limit for everyone together, which stops guessing spread over many addresses.
 - The admin must use an authenticator app (Account page). Lost your phone? Run `python create_user.py <admin email>` and set a password: it also turns two-step sign-in off, so you can set it up again.
 - People get emails when a deal needs them (invite, accepted, money held, delivered, released, dispute, payout due). They only arrive once a domain is verified in Resend.
 
 ## Automatic release
 
 If a buyer says nothing for `AUTO_RELEASE_DAYS` after the seller marks a deal delivered, the deal moves to "release due" and an email asks the admin to send the money. This runs whenever a deal, the dashboard or the admin queue is opened. To make it run on its own, set `CRON_SECRET` on Render and add a free timer at cron-job.org: every hour, `POST https://YOUR-API/api/v1/internal/sweep`, with the header `X-Cron-Secret: <the same secret>`.
+
+## M-Pesa payouts (B2C)
+
+Off until `PAYOUTS_MODE=b2c` and the B2C variables above are set. Then Admin → Queue shows **Send through M-Pesa**.
+
+- Set the **Result URL** in your Safaricom B2C settings to `https://YOUR-API/api/v1/mpesa/b2c/<MPESA_B2C_TOKEN>/result`, and the timeout URL to the same with `/timeout`.
+- Test in `sandbox` first. This code has not been run against Safaricom's live service.
+- One payout per deal, and it is never repeated by itself. If Safaricom refuses it, the queue offers **Try again**. If the answer is unclear ("unknown"), check your M-Pesa statement first: enter the code if the money left, press "It did not leave" if it did not.
+- Sellers receive the price minus the fee; refunds return the full price.
+
+## Photos
+
+Buyer and seller can add up to 6 photos each while the money is held or in dispute. Only real JPEG, PNG or WebP files are accepted (checked by content), stored in the database, and shown only to the two sides and the admin.

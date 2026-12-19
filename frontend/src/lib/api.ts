@@ -22,6 +22,9 @@ export interface Deal {
   created_by_me: boolean;
   dispute_reason: string | null;
   auto_release_at?: string;
+  files?: { id: number; by: string; at: string }[];
+  payouts_on?: boolean;
+  payout?: { status: string; detail: string | null; amount: number; kind: string; phone: string } | null;
   buyer_phone?: string | null;
   seller_phone?: string | null;
   extra_payments?: string[];
@@ -42,6 +45,13 @@ export const STATUS_LABELS: Record<string, string> = {
 };
 
 export const money = (amount: number) => `KES ${amount.toLocaleString('en-KE')}`;
+
+/** Fetches a protected file (a photo) and returns an address the page can show. */
+export async function apiFile(path: string): Promise<string> {
+  const response = await fetch(`${API_URL}/api/v1${path}`, { headers: { Authorization: `Bearer ${getToken()}` } });
+  if (!response.ok) throw new Error('Could not load the photo.');
+  return URL.createObjectURL(await response.blob());
+}
 
 export function getToken() {
   return typeof window === 'undefined' ? null : localStorage.getItem('klip_token');

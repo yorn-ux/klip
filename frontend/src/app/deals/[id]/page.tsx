@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { api, Deal, money, STATUS_LABELS } from '@/lib/api';
 import Link from 'next/link';
+import Evidence from '@/components/Evidence';
 import Progress from '@/components/Progress';
 import { button, card, input, Notice, page, secondary, useAction, useUser } from '@/lib/ui';
 
@@ -154,6 +155,13 @@ export default function DealPage() {
         )}
         <Notice error={error} message={message} />
       </div>
+
+      {deal.files && (
+        <div className={card}>
+          <Evidence dealId={deal.id} photos={deal.files} onAdded={load}
+            canAdd={role !== 'admin' && ['funded', 'delivered', 'disputed'].includes(status)} />
+        </div>
+      )}
 
       <div className={card}>
         <h2 className="mb-3 text-lg font-bold">History</h2>

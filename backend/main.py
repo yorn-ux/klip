@@ -7,7 +7,7 @@ import hmac
 from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session
 
-from app import admin, auth, deals, ratelimit, site
+from app import admin, auth, deals, files, payouts, ratelimit, site
 from app.config import CORS_ORIGINS, CRON_SECRET
 from app.db import Base, engine, get_db
 
@@ -48,6 +48,8 @@ app.add_middleware(
 app.include_router(auth.router, prefix="/api/v1")
 app.include_router(deals.router, prefix="/api/v1")
 app.include_router(admin.router, prefix="/api/v1")
+app.include_router(files.router, prefix="/api/v1")
+app.include_router(payouts.router, prefix="/api/v1")
 
 
 @app.get("/api/v1/site")

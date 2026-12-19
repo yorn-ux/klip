@@ -1,4 +1,6 @@
 """Everything only the admin can do."""
+from datetime import timedelta
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_
@@ -6,9 +8,9 @@ from sqlalchemy.orm import Session
 
 from app import config, site
 from app.db import get_db
-from app import notify
+from app import notify, payouts
 from app.deals import confirm_payments, move, sweep, view
-from app.models import Account, AdminLog, Deal, Payment
+from app.models import Account, AdminLog, Deal, Payment, Payout, now
 from app.security import admin_account, is_admin
 
 router = APIRouter(prefix="/admin", tags=["Admin"])
@@ -65,6 +67,7 @@ def overview(account: Account = Depends(admin_account), db: Session = Depends(ge
                                 and config.MPESA_SHORTCODE and config.MPESA_PASSKEY),
             "M-Pesa callback address": bool(config.MPESA_CALLBACK_URL),
             "Live M-Pesa (not sandbox)": config.MPESA_ENVIRONMENT == "production",
+            "M-Pesa payouts switched on": payouts.enabled(),
         },
     }
 
@@ -184,8 +187,27 @@ def resolve(deal_id: int, body: ResolveIn, account: Account = Depends(admin_acco
     record(db, account, f"Deal #{deal.id}: decided to {body.outcome}. {body.note}")
     move(db, deal, ("disputed",), f"{body.outcome}_due", "Klip admin",
          f"Decided to {body.outcome}: {body.note}")
+    payouts.kick(deal.id)
     notify.tell(deal, "Klip decided your dispute", f"Decision: {body.outcome} the money. {body.note}",
                 deal.buyer_email, deal.seller_email)
+    return view(db, deal, "admin", account)
+
+
+@router.post("/deals/{deal_id}/send-payout")
+def send_payout(deal_id: int, account: Account = Depends(admin_account), db: Session = Depends(get_db)):
+    """Send the money by M-Pesa now."""
+    deal = find_deal(db, deal_id)
+    record(db, account, f"Deal #{deal.id}: sent the payout through M-Pesa")
+    payouts.start(db, deal)
+    return view(db, deal, "admin", account)
+
+
+@router.post("/deals/{deal_id}/retry-payout")
+def retry_payout(deal_id: int, account: Account = Depends(admin_account), db: Session = Depends(get_db)):
+    """Only after checking the M-Pesa statement and seeing that the money did NOT leave."""
+    deal = find_deal(db, deal_id)
+    record(db, account, f"Deal #{deal.id}: retried the payout after checking M-Pesa")
+    payouts.retry(db, deal)
     return view(db, deal, "admin", account)
 
 
@@ -197,6 +219,11 @@ def paid_out(deal_id: int, body: PayoutIn, account: Account = Depends(admin_acco
     if deal.status not in ("release_due", "refund_due"):
         raise HTTPException(409, "Nothing is due on this deal.")
     reference = body.reference.strip().upper()
+    waiting = db.query(Payout).filter_by(deal_id=deal.id).first()
+    if waiting and waiting.status == "paid":
+        raise HTTPException(409, "M-Pesa already confirmed this payout.")
+    if waiting and waiting.status in ("sending", "sent") and now() - waiting.updated_at < timedelta(minutes=30):
+        raise HTTPException(409, "A payout is on its way. Wait for Safaricom's answer (up to 30 minutes).")
     if db.query(Deal).filter(Deal.payout_reference == reference).first():
         raise HTTPException(409, "That M-Pesa code is already recorded on another deal.")
     done = "released" if deal.status == "release_due" else "refunded"
