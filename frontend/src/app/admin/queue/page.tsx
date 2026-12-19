@@ -49,7 +49,32 @@ function Task({ deal, reload }: { deal: Deal; reload: () => void }) {
         </>
       )}
 
-      {(toSeller || deal.status === 'refund_due') && (
+      {(toSeller || deal.status === 'refund_due') && deal.payouts_on && (!deal.payout || deal.payout.status === 'failed') && (
+        <>
+          {deal.payout?.status === 'failed' && (
+            <p className="text-sm font-medium text-accent">Safaricom refused it: {deal.payout.detail}</p>
+          )}
+          <button className={button} disabled={busy}
+            onClick={() => window.confirm(`Send ${money(toSeller ? deal.seller_gets : deal.amount)} by M-Pesa now?`) &&
+              send(deal.payout ? 'retry-payout' : 'send-payout', {})}>
+            {deal.payout ? 'Try again' : 'Send through M-Pesa'}
+          </button>
+        </>
+      )}
+      {deal.payout && ['sending', 'sent'].includes(deal.payout.status) && (
+        <p className="text-sm">The payout of {money(deal.payout.amount)} is on its way. Safaricom will confirm it here.</p>
+      )}
+      {deal.payout?.status === 'unknown' && (
+        <>
+          <p className="text-sm font-medium text-accent">{deal.payout.detail}</p>
+          <p className="text-sm">Look in your M-Pesa statement. If the money left, enter the code below. If it did not, try again.</p>
+          <button className={secondary} disabled={busy}
+            onClick={() => window.confirm('Only do this if the money did NOT leave your M-Pesa account.') && send('retry-payout', {})}>
+            It did not leave: try again
+          </button>
+        </>
+      )}
+      {(toSeller || deal.status === 'refund_due') && (!deal.payout || ['failed', 'unknown'].includes(deal.payout.status) || deal.payout.status === 'sent') && (
         <>
           <p className="text-sm">
             Send <strong>{money(toSeller ? deal.seller_gets : deal.amount)}</strong> by M-Pesa to{' '}

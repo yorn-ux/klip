@@ -49,6 +49,21 @@ def _call(path: str, body: dict) -> dict:
         raise HTTPException(502, "Could not reach M-Pesa. Try again.")
 
 
+def base_and_token() -> tuple[str, str]:
+    """Safaricom's address and a fresh access token. Raises 502 if it cannot be had."""
+    if not (config.MPESA_CONSUMER_KEY and config.MPESA_CONSUMER_SECRET):
+        raise HTTPException(503, "M-Pesa is not set up yet.")
+    host = "api" if config.MPESA_ENVIRONMENT == "production" else "sandbox"
+    base = f"https://{host}.safaricom.co.ke"
+    try:
+        auth = httpx.get(f"{base}/oauth/v1/generate?grant_type=client_credentials",
+                         auth=(config.MPESA_CONSUMER_KEY, config.MPESA_CONSUMER_SECRET), timeout=20)
+        auth.raise_for_status()
+        return base, auth.json()["access_token"]
+    except (httpx.HTTPError, ValueError, KeyError):
+        raise HTTPException(502, "Could not reach M-Pesa. Try again.")
+
+
 def request_payment(phone: str, amount: int, deal_id: int) -> str:
     """Send the PIN prompt to the buyer's phone. Returns the checkout ID."""
     if config.PAYMENTS_MODE == "test":

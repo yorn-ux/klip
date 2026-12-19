@@ -179,6 +179,92 @@ check("silent buyer: released", c.get(P + nu, headers=buyer).json()["status"], "
 check("sweep needs the secret", c.post(P + "/internal/sweep").status_code, 404)
 check("sweep works with it", c.post(P + "/internal/sweep", headers={"X-Cron-Secret": "cron-test"}).status_code, 200)
 
+# photos
+import base64  # noqa: E402
+def funded_deal(title):
+    deal = post("/deals", buyer, {"title": title, "terms": "Something real and specific", "amount": 3000, "my_role": "buyer", "other_email": "s2@ex.com"}).json()
+    url = f"/deals/{deal['id']}"
+    post(url + "/accept", sell2, {"phone": "0112000111"})
+    post(url + "/pay", buyer, {"phone": "254712345678"})
+    post(url + "/check-payment", buyer)
+    return deal["id"], url
+
+f1, u1 = funded_deal("Camera")
+png = base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"x" * 200).decode()
+r = post(u1 + "/files", buyer, {"data": png})
+check("photo added", r.status_code, 200)
+fid = r.json()["id"]
+check("photo is served back as an image", c.get(P + f"{u1}/files/{fid}", headers=buyer).headers["content-type"], "image/png")
+check("admin can see it", c.get(P + f"{u1}/files/{fid}", headers=admin).status_code, 200)
+check("outsider cannot see it", c.get(P + f"{u1}/files/{fid}", headers=signup("out@ex.com")).status_code, 404)
+check("html pretending to be a photo refused", post(u1 + "/files", buyer, {"data": base64.b64encode(b"<script>alert(1)</script>").decode()}).status_code, 400)
+check("not base64 refused", post(u1 + "/files", buyer, {"data": "%%%not-base64%%%"}).status_code, 400)
+check("huge photo refused", post(u1 + "/files", buyer, {"data": base64.b64encode(b"\xff\xd8\xff" + b"0" * 1_520_000).decode()}).status_code, 413)
+check("listed on the deal", len(c.get(P + u1, headers=buyer).json()["files"]), 1)
+for _ in range(5):
+    post(u1 + "/files", buyer, {"data": png})
+check("limit of 6 photos each", post(u1 + "/files", buyer, {"data": png}).status_code, 429)
+f2, u2 = funded_deal("Lens")
+check("file id of another deal not served", c.get(P + f"{u2}/files/{fid}", headers=buyer).status_code, 404)
+
+# M-Pesa payouts, with a pretend Safaricom
+import app.config as cfg  # noqa: E402
+import app.payouts as payouts  # noqa: E402
+from app.models import Payout  # noqa: E402
+cfg.PAYOUTS_MODE, cfg.MPESA_B2C_INITIATOR, cfg.MPESA_B2C_CREDENTIAL = "b2c", "init", "cred"
+cfg.MPESA_B2C_SHORTCODE, cfg.MPESA_B2C_TOKEN = "600000", "t" * 30
+cfg.MPESA_CALLBACK_URL, cfg.MPESA_CONSUMER_KEY, cfg.MPESA_CONSUMER_SECRET = "https://api.ex.com/api/v1/mpesa/callback", "k", "s"
+answers = [("sent", "Accepted by Safaricom")]
+asked = []
+payouts.ask_safaricom = lambda p: (asked.append(p.amount), answers[0])[1]
+def result_body(originator, code=0, amount=2940, receipt="QWE1234567"):
+    return {"Result": {"ResultCode": code, "ResultDesc": "ok", "OriginatorConversationID": originator,
+                       "ResultParameters": {"ResultParameter": [{"Key": "TransactionReceipt", "Value": receipt}, {"Key": "TransactionAmount", "Value": amount}]}}}
+def originator(deal_id):
+    with SessionLocal() as s:
+        return s.query(Payout).filter_by(deal_id=deal_id).first().originator_id
+def payout_of(deal_id):
+    return c.get(P + f"/admin/deals/{deal_id}", headers=admin).json() if False else c.get(P + "/admin/all-deals?q=Camera", headers=admin).json()
+
+post(u1 + "/deliver", sell2)
+post(u1 + "/release", buyer)
+check("release is due", c.get(P + u1, headers=buyer).json()["status"], "release_due")
+check("buyer cannot send payouts", post(f"/admin/deals/{f1}/send-payout", buyer).status_code, 403)
+check("admin sends payout", post(f"/admin/deals/{f1}/send-payout", admin).json()["payout"]["status"], "sent")
+check("fee taken from the seller's side", asked, [2940])
+check("cannot send twice", post(f"/admin/deals/{f1}/send-payout", admin).status_code, 409)
+check("manual record blocked while on its way", post(f"/admin/deals/{f1}/paid-out", admin, {"reference": "MANUAL12345"}).status_code, 409)
+o1 = originator(f1)
+bad = c.post(P + "/mpesa/b2c/wrong-token/result", json=result_body(o1))
+check("wrong secret in address refused", bad.status_code, 404)
+c.post(P + f"/mpesa/b2c/{'t' * 30}/result", json=result_body(o1, amount=1))
+check("amount mismatch is not trusted", c.get(P + u1, headers=buyer).json()["status"], "release_due")
+check("payout flagged unknown", post(f"/admin/deals/{f1}/retry-payout", admin).json()["payout"]["status"], "sent")
+o1 = originator(f1)
+c.post(P + f"/mpesa/b2c/{'t' * 30}/result", json=result_body("made-up-id"))
+check("unknown payout id ignored", c.get(P + u1, headers=buyer).json()["status"], "release_due")
+c.post(P + f"/mpesa/b2c/{'t' * 30}/result", json=result_body(o1))
+done = c.get(P + u1, headers=buyer).json()
+check("result closes the deal", done["status"], "released")
+check("deal history has the receipt", "QWE1234567" in done["history"][-1]["note"], True)
+c.post(P + f"/mpesa/b2c/{'t' * 30}/result", json=result_body(o1))
+check("repeated result changes nothing", c.get(P + u1, headers=buyer).json()["status"], "released")
+check("paid payout cannot be retried", post(f"/admin/deals/{f1}/retry-payout", admin).status_code, 409)
+
+# refused request can be retried; automatic mode starts by itself
+answers[0] = ("failed", "Insufficient funds")
+check("nothing to send before it is due", post(f"/admin/deals/{f2}/send-payout", admin).status_code, 409)
+post(u2 + "/deliver", sell2)
+cfg.PAYOUTS_AUTO = True
+post(u2 + "/release", buyer)
+check("automatic mode starts the payout", c.get(P + "/admin/all-deals?q=Lens", headers=admin).json()[0]["payout"]["status"], "failed")
+answers[0] = ("sent", "Accepted by Safaricom")
+check("retry after a refusal", post(f"/admin/deals/{f2}/retry-payout", admin).json()["payout"]["status"], "sent")
+c.post(P + f"/mpesa/b2c/{'t' * 30}/result", json=result_body(originator(f2), receipt="ZZZ9999999"))
+check("second deal closes", c.get(P + u2, headers=buyer).json()["status"], "released")
+cfg.PAYOUTS_AUTO, cfg.PAYOUTS_MODE = False, "manual"
+check("switched off: nothing to send", post(f"/admin/deals/{f1}/send-payout", admin).status_code, 409)
+
 from app import ratelimit  # noqa: E402
 ratelimit.ENABLED = True
 codes = [c.post(P + "/auth/login", json={"email": "no@ex.com", "password": "x"}).status_code for _ in range(17)]
