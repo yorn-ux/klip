@@ -5,8 +5,8 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy.orm import Session
 
-from app import email, site
-from app.config import FRONTEND_URL
+from app import email, site, totp
+from app.config import FRONTEND_URL, REQUIRE_ADMIN_2FA
 from app.db import get_db
 from app.models import Account, now
 from app.security import current_account, is_admin, make_token, passwords, read_token
@@ -26,6 +26,15 @@ class RegisterIn(EmailIn):
 
 
 class LoginIn(EmailIn):
+    password: str = Field(max_length=100)
+    code: str | None = Field(default=None, max_length=10)
+
+
+class CodeIn(BaseModel):
+    code: str = Field(max_length=10)
+
+
+class OffIn(CodeIn):
     password: str = Field(max_length=100)
 
 
@@ -55,7 +64,11 @@ def session_for(account: Account) -> dict:
 
 
 def profile(account: Account) -> dict:
-    return {"email": account.email, "name": account.name, "is_admin": is_admin(account)}
+    return {
+        "email": account.email, "name": account.name, "is_admin": is_admin(account),
+        "two_step": bool(account.totp_on),
+        "admin_needs_two_step": is_admin(account) and REQUIRE_ADMIN_2FA and not account.totp_on,
+    }
 
 
 def cooling_down(account: Account) -> bool:
@@ -158,10 +171,61 @@ def login(body: LoginIn, db: Session = Depends(get_db)):
         raise HTTPException(403, "This account is blocked.")
     if not account.is_verified:
         raise HTTPException(403, "Email not verified")
+    if account.totp_on:
+        if not body.code:
+            # The password was right: ask for the authenticator code
+            return {"needs_code": True}
+        step = totp.check(account.totp_secret or "", body.code, account.totp_last)
+        if step is None:
+            account.failed_attempts += 1
+            if account.failed_attempts >= MAX_ATTEMPTS:
+                account.locked_until = now() + timedelta(minutes=15)
+                account.failed_attempts = 0
+            db.commit()
+            raise HTTPException(401, "That code is wrong or already used. Wait for a new one.")
+        account.totp_last = step
     account.failed_attempts = 0
     account.locked_until = None
     db.commit()
     return session_for(account)
+
+
+@router.post("/2fa/setup")
+def two_step_setup(account: Account = Depends(current_account), db: Session = Depends(get_db)):
+    if account.totp_on:
+        raise HTTPException(409, "Two-step sign-in is already on.")
+    account.totp_secret = totp.new_secret()
+    db.commit()
+    return {"secret": account.totp_secret, "uri": totp.uri(account.totp_secret, account.email)}
+
+
+@router.post("/2fa/enable")
+def two_step_enable(body: CodeIn, account: Account = Depends(current_account), db: Session = Depends(get_db)):
+    if account.totp_on or not account.totp_secret:
+        raise HTTPException(409, "Start the setup first.")
+    step = totp.check(account.totp_secret, body.code, None)
+    if step is None:
+        raise HTTPException(400, "That code is wrong. Check the time on your phone and try again.")
+    account.totp_on = True
+    account.totp_last = step
+    db.commit()
+    return profile(account)
+
+
+@router.post("/2fa/disable")
+def two_step_disable(body: OffIn, account: Account = Depends(current_account), db: Session = Depends(get_db)):
+    if not account.totp_on:
+        raise HTTPException(409, "Two-step sign-in is already off.")
+    if not passwords.verify(body.password, account.password_hash):
+        raise HTTPException(401, "Incorrect password.")
+    step = totp.check(account.totp_secret or "", body.code, account.totp_last)
+    if step is None:
+        raise HTTPException(400, "That code is wrong or already used.")
+    account.totp_on = False
+    account.totp_secret = None
+    account.totp_last = None
+    db.commit()
+    return profile(account)
 
 
 @router.post("/forgot")

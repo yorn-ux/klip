@@ -1,12 +1,14 @@
 import logging
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import text
+import hmac
+
+from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session
 
 from app import admin, auth, deals, ratelimit, site
-from app.config import CORS_ORIGINS
+from app.config import CORS_ORIGINS, CRON_SECRET
 from app.db import Base, engine, get_db
 
 logging.basicConfig(level=logging.INFO)
@@ -16,6 +18,11 @@ with engine.begin() as connection:
     if connection.dialect.name == "postgresql":
         connection.execute(text("SELECT pg_advisory_xact_lock(727001)"))
     Base.metadata.create_all(connection)
+    # create_all never changes a table that already exists, so new columns are added here
+    existing = {c["name"] for c in inspect(connection).get_columns("accounts")}
+    for column, kind in (("totp_secret", "VARCHAR(64)"), ("totp_on", "BOOLEAN DEFAULT FALSE"), ("totp_last", "INTEGER")):
+        if column not in existing:
+            connection.execute(text(f"ALTER TABLE accounts ADD COLUMN {column} {kind}"))
 
 app = FastAPI(title="Klip", docs_url=None, redoc_url=None)
 
@@ -46,6 +53,15 @@ app.include_router(admin.router, prefix="/api/v1")
 @app.get("/api/v1/site")
 def site_info(db: Session = Depends(get_db)):
     return {"announcement": site.get(db, "announcement"), "signups_open": site.get(db, "signups_open") == "1"}
+
+
+@app.post("/api/v1/internal/sweep")
+def run_sweep(request: Request, db: Session = Depends(get_db)):
+    """Called on a timer by a free cron service, with the header X-Cron-Secret."""
+    given = request.headers.get("X-Cron-Secret", "")
+    if not CRON_SECRET or not hmac.compare_digest(given, CRON_SECRET):
+        raise HTTPException(404, "Not found")
+    return {"checked": deals.sweep(db)}
 
 
 @app.get("/health")

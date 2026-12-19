@@ -6,7 +6,7 @@ from fastapi import Depends, HTTPException, Request
 from passlib.context import CryptContext
 from sqlalchemy.orm import Session
 
-from app.config import ADMIN_EMAIL, SECRET_KEY
+from app.config import ADMIN_EMAIL, REQUIRE_ADMIN_2FA, SECRET_KEY
 from app.db import get_db
 from app.models import Account
 
@@ -59,4 +59,6 @@ def is_admin(account: Account) -> bool:
 def admin_account(account: Account = Depends(current_account)) -> Account:
     if not is_admin(account):
         raise HTTPException(403, "Admins only.")
+    if REQUIRE_ADMIN_2FA and not account.totp_on:
+        raise HTTPException(403, "Turn on two-step sign-in in your Account page first.")
     return account

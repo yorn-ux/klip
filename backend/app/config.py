@@ -30,6 +30,13 @@ CORS_ORIGINS = [
 ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "").lower().strip()
 FEE_PERCENT = Decimal(os.getenv("FEE_PERCENT", "2"))
 
+# The admin can move money, so the admin must use an authenticator app (off by default in development)
+REQUIRE_ADMIN_2FA = os.getenv("REQUIRE_ADMIN_2FA", "0" if IS_DEV else "1") == "1"
+# Days after "delivered" before silence from the buyer releases the money. 0 turns it off.
+AUTO_RELEASE_DAYS = int(os.getenv("AUTO_RELEASE_DAYS", "3"))
+# Lets a free cron service call /api/v1/internal/sweep. Leave empty to switch that off.
+CRON_SECRET = os.getenv("CRON_SECRET", "")
+
 RESEND_API_KEY = os.getenv("RESEND_API_KEY", "")
 RESEND_FROM_EMAIL = os.getenv("RESEND_FROM_EMAIL", "")
 

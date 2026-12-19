@@ -9,6 +9,7 @@ const TOPICS = [
   ['I did not get the M-Pesa prompt', 'Check the number, keep your phone on and unlocked, wait two minutes, then try again.'],
   ['The other person cannot see the deal', 'They must sign up with exactly the email you typed on the deal.'],
   ['Something is wrong with what I received', 'Do not release the money. Write what is wrong on the deal page and press Open dispute.'],
+  ['I am the buyer and I forgot to release', 'If you say nothing for 3 days after the seller marks the deal delivered, Klip releases the money to the seller. Check the delivery quickly, and open a dispute if something is wrong.'],
   ['Someone asks me to pay outside Klip', 'Do not. Klip can only protect money paid through the deal.'],
   ['Someone asks for my PIN or password', 'It is a scam. Klip never asks for either.'],
 ];
