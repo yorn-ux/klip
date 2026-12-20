@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { Notice, page, useUser } from '@/lib/ui';
+import { ShieldCheck } from 'lucide-react';
+import { button, card, Notice, page, useUser } from '@/lib/ui';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const { user, error } = useUser();
@@ -12,10 +13,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   if (user.admin_needs_two_step) {
     return (
-      <div className={`${page} space-y-3`}>
-        <h1 className="text-2xl font-bold">One step first</h1>
-        <p className="text-slate-600">The admin area needs two-step sign-in, because it moves money.</p>
-        <Link href="/account" className="inline-block rounded-xl bg-ink px-5 py-2.5 font-medium text-white">Turn it on</Link>
+      <div className={page}>
+        <div className={`${card} flex flex-col items-center gap-3 py-10 text-center`}>
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-accent"><ShieldCheck size={24} /></span>
+          <h1 className="text-2xl font-bold">One step first</h1>
+          <p className="max-w-sm text-slate-600">The admin area needs two-step sign-in, because it moves money.</p>
+          <Link href="/account" className={button}>Turn it on</Link>
+        </div>
       </div>
     );
   }

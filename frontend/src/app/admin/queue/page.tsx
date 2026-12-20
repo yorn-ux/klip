@@ -2,7 +2,9 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { api, Deal, money, STATUS_LABELS } from '@/lib/api';
+import { Check } from 'lucide-react';
+import { api, Deal, money } from '@/lib/api';
+import StatusPill from '@/components/StatusPill';
 import { button, card, input, Notice, secondary, useAction } from '@/lib/ui';
 import { useData } from '@/lib/useData';
 
@@ -18,11 +20,14 @@ function Task({ deal, reload }: { deal: Deal; reload: () => void }) {
     });
 
   return (
-    <div className={`${card} space-y-3`}>
-      <div>
-        <p className="text-sm font-semibold text-accent">{STATUS_LABELS[deal.status]}</p>
-        <Link href={`/deals/${deal.id}`} className="font-semibold underline">#{deal.id} {deal.title}</Link>
-        <p className="text-sm text-slate-600">{money(deal.amount)} · {deal.buyer_email} → {deal.seller_email}</p>
+    <div className={`${card} space-y-3 border-l-4 border-l-accent`}>
+      <div className="space-y-1.5">
+        <StatusPill status={deal.status} />
+        <div className="flex items-start justify-between gap-3">
+          <Link href={`/deals/${deal.id}`} className="font-semibold">#{deal.id} {deal.title}</Link>
+          <span className="whitespace-nowrap font-semibold">{money(deal.amount)}</span>
+        </div>
+        <p className="break-all text-sm text-slate-500">{deal.buyer_email} → {deal.seller_email}</p>
       </div>
 
       {deal.extra_payments?.map((number, i) => (
@@ -33,10 +38,10 @@ function Task({ deal, reload }: { deal: Deal; reload: () => void }) {
 
       {deal.status === 'disputed' && (
         <>
-          <p className="text-sm">{deal.dispute_reason}</p>
+          <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-700">{deal.dispute_reason}</p>
           <textarea className={input} rows={2} placeholder="Your decision and why (both sides see this)"
             value={text} onChange={(e) => setText(e.target.value)} />
-          <div className="flex gap-2">
+          <div className="grid grid-cols-2 gap-2">
             <button className={button} disabled={busy || text.trim().length < 5}
               onClick={() => window.confirm('Pay the seller?') && send('resolve', { outcome: 'release', note: text })}>
               Pay seller
@@ -98,9 +103,18 @@ export default function Queue() {
 
   return (
     <>
-      <h1 className="text-2xl font-bold">Waiting for you</h1>
+      <div>
+        <h1 className="text-2xl font-bold">Waiting for you</h1>
+        {deals && deals.length > 0 && <p className="mt-0.5 text-sm text-slate-500">{deals.length} to deal with, oldest first</p>}
+      </div>
       <Notice error={error} />
-      {deals?.length === 0 && <p className="text-slate-600">Nothing to do.</p>}
+      {deals?.length === 0 && (
+        <div className={`${card} flex flex-col items-center gap-2 py-10 text-center`}>
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700"><Check size={22} /></span>
+          <p className="font-semibold">Nothing to do.</p>
+          <p className="text-sm text-slate-500">Disputes and payouts that need you will appear here.</p>
+        </div>
+      )}
       {deals?.map((deal) => <Task key={deal.id} deal={deal} reload={reload} />)}
     </>
   );
