@@ -4,7 +4,8 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { CircleHelp, EllipsisVertical, House, Plus, Shield, User as UserIcon } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { api, getToken, setToken, User } from '@/lib/api';
+import { getToken, setToken, User } from '@/lib/api';
+import { useData } from '@/lib/useData';
 
 function subscribe(onChange: () => void) {
   window.addEventListener('klip-auth', onChange);
@@ -87,14 +88,9 @@ function Dots({ items, active, className }: { items: Item[]; active: (href: stri
 export default function Nav() {
   const path = usePathname();
   const signedIn = useSyncExternalStore(subscribe, () => Boolean(getToken()), () => false);
-  const [isAdmin, setAdmin] = useState(false);
-  const admin = signedIn && isAdmin;
-
   // Admins have no deals of their own, so their menu is the admin pages
-  useEffect(() => {
-    if (!signedIn) return;
-    api<User>('/auth/me').then((u) => setAdmin(u.is_admin)).catch(() => {});
-  }, [signedIn]);
+  const { data: me } = useData<User>('/auth/me', signedIn);
+  const admin = signedIn && Boolean(me?.is_admin);
 
   const active = (href: string) => (href === '/admin' ? path === '/admin' : path === href || path.startsWith(href + '/'));
   const main = admin ? ADMIN_PAGES : [{ href: '/deals', label: 'Deals' }];

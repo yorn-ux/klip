@@ -1,35 +1,34 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useParams } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
-import { api, Deal, money } from '@/lib/api';
+import { api, Deal, getToken, money, remember } from '@/lib/api';
 import Link from 'next/link';
 import Evidence from '@/components/Evidence';
 import Progress from '@/components/Progress';
 import StatusPill from '@/components/StatusPill';
-import { button, card, input, Notice, page, secondary, useAction, useUser } from '@/lib/ui';
+import { button, card, input, Notice, page, secondary, useAction, useUser, Waking } from '@/lib/ui';
+import { useData } from '@/lib/useData';
 
 export default function DealPage() {
   const { id } = useParams<{ id: string }>();
-  const { user, error: userError } = useUser();
-  const [deal, setDeal] = useState<Deal | null>(null);
-  const [loadError, setLoadError] = useState('');
+  const { error: userError } = useUser();
+  // Loaded alongside the user, not after it
+  const { data: deal, error: loadError, reload: load } = useData<Deal>(`/deals/${id}`, Boolean(getToken()));
   const [phone, setPhone] = useState('');
   const [text, setText] = useState('');
   const { busy, error, message, run } = useAction();
 
-  const load = useCallback(
-    () => api<Deal>(`/deals/${id}`).then(setDeal).catch((e) => setLoadError(e.message)),
-    [id],
-  );
-
-  useEffect(() => {
-    if (user) load();
-  }, [user, load]);
-
-  if (!user) return <div className={page}><Notice error={userError} /></div>;
-  if (!deal) return <div className={page}><Notice error={loadError} /></div>;
+  if (!deal) {
+    return (
+      <div className={`${page} space-y-3`}>
+        <Notice error={loadError || userError} />
+        {!loadError && !userError && <div className="h-64 animate-pulse rounded-2xl bg-slate-100" />}
+        {!loadError && !userError && <Waking />}
+      </div>
+    );
+  }
 
   const { my_role: role, status } = deal;
   const act = (action: string, body: unknown = {}) =>
@@ -38,9 +37,9 @@ export default function DealPage() {
         const result = await api<Deal & { message?: string }>(`/deals/${id}/${action}`, body);
         setText('');
         if (result.message) return result.message;
-        setDeal(result);
+        remember(`/deals/${id}`, result);
       } catch (err) {
-        await load();
+        load();
         throw err;
       }
     });

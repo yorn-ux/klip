@@ -7,7 +7,9 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { api, Deal, money } from '@/lib/api';
 import Progress from '@/components/Progress';
 import StatusPill from '@/components/StatusPill';
-import { button, card, input, Notice, page, secondary, useAction, useUser } from '@/lib/ui';
+import { button, card, input, Notice, page, secondary, useAction, useUser, Waking } from '@/lib/ui';
+import { useData } from '@/lib/useData';
+import { getToken } from '@/lib/api';
 
 const FINISHED = ['released', 'refunded', 'cancelled'];
 const HELD = ['funded', 'delivered', 'disputed', 'release_due', 'refund_due'];
@@ -46,12 +48,12 @@ function Deals() {
   const router = useRouter();
   const wantsNew = useSearchParams().get('new');
   const { user, error: userError } = useUser();
-  const [deals, setDeals] = useState<Deal[] | null>(null);
+  // Loaded alongside the user, not after it
+  const { data: deals, error: loadError } = useData<Deal[]>('/deals', Boolean(getToken()));
   const [asked, setOpen] = useState(false);
   // The "New deal" button in the menu opens the form here
   const open = asked || Boolean(wantsNew);
   const [form, setForm] = useState(blank);
-  const [loadError, setLoadError] = useState('');
   const [tab, setTab] = useState<keyof typeof FILTERS>('Open');
   const { busy, error, run } = useAction();
 
@@ -59,10 +61,6 @@ function Deals() {
   useEffect(() => {
     if (user?.is_admin) router.replace('/admin');
   }, [user, router]);
-
-  useEffect(() => {
-    if (user && !user.is_admin) api<Deal[]>('/deals').then(setDeals).catch((e) => setLoadError(e.message));
-  }, [user]);
 
   const set = (field: keyof typeof blank) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
@@ -80,7 +78,15 @@ function Deals() {
     });
   };
 
-  if (!user || user.is_admin) return <div className={page}><Notice error={userError} /></div>;
+  if (!user || user.is_admin) {
+    return (
+      <div className={`${page} space-y-3`}>
+        <Notice error={userError} />
+        {!userError && [0, 1].map((i) => <div key={i} className="h-28 animate-pulse rounded-2xl bg-slate-100" />)}
+        {!userError && <Waking />}
+      </div>
+    );
+  }
 
   const all = deals || [];
   const held = all.filter((d) => HELD.includes(d.status)).reduce((sum, d) => sum + d.amount, 0);
@@ -108,11 +114,11 @@ function Deals() {
 
       <section className="rounded-3xl bg-gradient-to-br from-slate-900 to-slate-700 p-6 text-white shadow-lg">
         <p className="text-sm text-slate-300">Held by Klip</p>
-        <p className="mt-1 text-4xl font-semibold tracking-tight">{money(held)}</p>
+        <p className="mt-1 text-4xl font-semibold tracking-tight">{deals ? money(held) : 'KES —'}</p>
         <dl className="mt-6 grid grid-cols-3 gap-3 border-t border-white/10 pt-4">
           {[['Active', count('Open')], ['Your turn', count('Needs you')], ['Finished', count('Finished')]].map(([label, n]) => (
             <div key={label}>
-              <dd className="text-2xl font-semibold">{n}</dd>
+              <dd className="text-2xl font-semibold">{deals ? n : '—'}</dd>
               <dt className="text-xs text-slate-300">{label}</dt>
             </div>
           ))}
@@ -172,6 +178,7 @@ function Deals() {
       {!deals && !loadError && (
         <div className="space-y-3" aria-label="Loading your deals">
           {[0, 1].map((i) => <div key={i} className="h-28 animate-pulse rounded-2xl bg-slate-100" />)}
+          <Waking />
         </div>
       )}
       {deals && shown.length === 0 && (
