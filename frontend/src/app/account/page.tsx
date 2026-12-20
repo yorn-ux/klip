@@ -98,9 +98,14 @@ export default function Account() {
   return (
     <div className={`${page} space-y-4`}>
       <h1 className="text-2xl font-bold">Your account</h1>
-      <div className={card}>
-        <p className="font-semibold">{user.name}</p>
-        <p className="break-all text-slate-600">{user.email}</p>
+      <div className={`${card} flex items-center gap-4`}>
+        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-accent text-xl font-semibold text-white">
+          {user.name[0]?.toUpperCase()}
+        </span>
+        <div className="min-w-0">
+          <p className="text-lg font-semibold">{user.name}</p>
+          <p className="break-all text-sm text-slate-500">{user.email}</p>
+        </div>
       </div>
       <TwoStep user={user} />
       <form onSubmit={submit} className={`${card} space-y-3`}>

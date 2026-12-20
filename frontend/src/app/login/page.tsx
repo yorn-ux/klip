@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import AuthShell from '@/components/AuthShell';
 import { api, setToken } from '@/lib/api';
-import { button, card, input, Notice, useAction } from '@/lib/ui';
+import { button, input, Notice, useAction } from '@/lib/ui';
 
 function Login() {
   const router = useRouter();
@@ -37,8 +37,8 @@ function Login() {
   };
 
   return (
-    <form onSubmit={submit} className={`${card} space-y-3`}>
-      <h1 className="text-2xl font-bold text-ink">Sign in</h1>
+    <form onSubmit={submit} className="space-y-3">
+      <h1 className="text-2xl font-bold text-ink">Welcome back</h1>
       <input className={input} type="email" required placeholder="Email" value={email}
         onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
       <input className={input} type="password" required placeholder="Password" value={password}
@@ -51,8 +51,8 @@ function Login() {
       <Notice error={error} />
       <button className={`${button} w-full`} disabled={busy}>{busy ? 'Signing in...' : 'Sign in'}</button>
       <p className="flex justify-between text-sm">
-        <Link href="/reset-password" className="underline">Forgot password?</Link>
-        <Link href="/register" className="underline">Create account</Link>
+        <Link href="/reset-password" className="text-slate-500">Forgot password?</Link>
+        <Link href="/register" className="font-semibold text-accent">Create account</Link>
       </p>
     </form>
   );

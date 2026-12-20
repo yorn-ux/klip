@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import AuthShell from '@/components/AuthShell';
 import { api } from '@/lib/api';
-import { button, card, input, Notice, useAction } from '@/lib/ui';
+import { button, input, Notice, useAction } from '@/lib/ui';
 
 /** Without a token: ask for a link. With one: set the new password. */
 function Reset() {
@@ -26,7 +26,7 @@ function Reset() {
   };
 
   return (
-    <form onSubmit={submit} className={`${card} space-y-3`}>
+    <form onSubmit={submit} className="space-y-3">
       <h1 className="text-2xl font-bold text-ink">{token ? 'Set a new password' : 'Forgot password'}</h1>
       {!done && (
         <>

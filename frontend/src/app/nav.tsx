@@ -118,7 +118,7 @@ export default function Nav() {
 
   return (
     <>
-    <header className="sticky top-0 z-20 border-b border-slate-100 bg-white/95 backdrop-blur">
+    <header className="sticky top-0 z-20 border-b border-slate-100 bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur">
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3">
         <Link href={signedIn ? (admin ? '/admin' : '/deals') : '/'} className="flex items-center gap-2 text-xl font-semibold tracking-tight">
           <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-slate-900 to-slate-700 text-lg font-bold text-white">K</span>
