@@ -44,6 +44,7 @@ app.add_middleware(
     allow_origins=CORS_ORIGINS,
     allow_methods=["GET", "POST"],
     allow_headers=["Authorization", "Content-Type"],
+    max_age=7200,  # the browser remembers the permission check, so it is not repeated before every request
 )
 app.include_router(auth.router, prefix="/api/v1")
 app.include_router(deals.router, prefix="/api/v1")

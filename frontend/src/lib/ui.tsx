@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { api, getToken, User } from './api';
+import { getToken, User } from './api';
+import { useData } from './useData';
 
 export const input =
   'w-full rounded-xl border border-line bg-white px-4 py-3 text-base outline-none placeholder:text-slate-400 focus:border-ink';
@@ -12,22 +13,29 @@ export const secondary =
   'rounded-xl border border-line bg-white px-5 py-3 font-semibold text-ink transition hover:border-ink active:scale-[0.98] disabled:opacity-40';
 export const card = 'rounded-2xl border border-slate-100 bg-white p-5 shadow-sm';
 
+/** Shown only if loading takes a while: free servers go to sleep when nobody is using them. */
+export function Waking() {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setLate(true), 4000);
+    return () => clearTimeout(timer);
+  }, []);
+  if (!late) return null;
+  return <p role="status" className="py-2 text-center text-sm text-slate-500">Klip&apos;s server is waking up. The first load can take up to a minute.</p>;
+}
+
 /** Narrow column for signed-in pages. */
 export const page = 'mx-auto w-full max-w-3xl px-4 py-8';
 
 /** The signed-in user. Sends visitors without a session to the sign-in page. */
 export function useUser() {
   const router = useRouter();
-  const [user, setUser] = useState<User | null>(null);
-  const [error, setError] = useState('');
+  const signedIn = Boolean(getToken());
+  const { data: user, error } = useData<User>('/auth/me', signedIn);
 
   useEffect(() => {
-    if (!getToken()) {
-      router.replace('/login');
-      return;
-    }
-    api<User>('/auth/me').then(setUser).catch((e) => setError(e.message));
-  }, [router]);
+    if (!signedIn) router.replace('/login');
+  }, [signedIn, router]);
 
   return { user, error };
 }

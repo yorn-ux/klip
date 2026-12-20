@@ -7,8 +7,9 @@ from datetime import timedelta
 from fastapi import Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
-from sqlalchemy import delete, select, update
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import delete
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from app.db import SessionLocal
 from app.models import RateHit, now
@@ -28,30 +29,25 @@ def client_ip(request: Request) -> str:
     return forwarded.split(",")[0].strip() or (request.client.host if request.client else "unknown")
 
 
-def bump(key: str) -> int:
-    """Add one to a counter, shared by all workers, and return the new total."""
+def bump(keys: list[str]) -> list[int]:
+    """Add one to each counter, shared by all workers, in a single trip to the database."""
     with SessionLocal() as db:
-        def add() -> int:
-            return db.execute(update(RateHit).where(RateHit.key == key).values(count=RateHit.count + 1)).rowcount
-        if not add():
-            try:
-                db.add(RateHit(key=key, count=0, expires=now() + timedelta(seconds=WINDOW * 2)))
-                db.commit()
-            except IntegrityError:
-                db.rollback()  # another worker created it first
-            add()
-        db.commit()
-        total = db.scalar(select(RateHit.count).where(RateHit.key == key)) or 0
+        insert = pg_insert if db.get_bind().dialect.name == "postgresql" else sqlite_insert
+        expires = now() + timedelta(seconds=WINDOW * 2)
+        statement = insert(RateHit).values([{"key": k, "count": 1, "expires": expires} for k in keys])
+        statement = statement.on_conflict_do_update(
+            index_elements=[RateHit.key], set_={"count": RateHit.__table__.c.count + 1},
+        ).returning(RateHit.key, RateHit.count)
+        counts = dict(db.execute(statement).all())
         if random.random() < 0.02:
             db.execute(delete(RateHit).where(RateHit.expires < now()))
-            db.commit()
-        return total
+        db.commit()
+        return [counts[k] for k in keys]
 
 
 def over_limit(ip: str, kind: str) -> bool:
     bucket = int(now().timestamp()) // WINDOW
-    mine = bump(f"{ip}|{kind}|{bucket}")
-    everyone = bump(f"all|{kind}|{bucket}")
+    mine, everyone = bump([f"{ip}|{kind}|{bucket}", f"all|{kind}|{bucket}"])
     return mine > (AUTH_LIMIT if kind == "auth" else OTHER_LIMIT) or everyone > (
         ALL_AUTH_LIMIT if kind == "auth" else ALL_OTHER_LIMIT)
 
