@@ -5,11 +5,11 @@ import { useRouter } from 'next/navigation';
 import { api, getToken, User } from './api';
 
 export const input =
-  'w-full rounded-xl border border-line bg-white px-4 py-3 outline-none focus:border-brand';
+  'w-full rounded-xl border border-line bg-white px-4 py-3 text-base outline-none placeholder:text-slate-400 focus:border-ink';
 export const button =
-  'rounded-xl bg-ink px-5 py-2.5 font-medium text-white transition hover:bg-brand disabled:opacity-40';
+  'rounded-xl bg-ink px-5 py-3 font-semibold text-white transition hover:bg-brand active:scale-[0.98] disabled:opacity-40';
 export const secondary =
-  'rounded-xl border border-line bg-white px-5 py-2.5 font-semibold text-ink transition hover:border-ink disabled:opacity-40';
+  'rounded-xl border border-line bg-white px-5 py-3 font-semibold text-ink transition hover:border-ink active:scale-[0.98] disabled:opacity-40';
 export const card = 'rounded-2xl border border-slate-100 bg-white p-5 shadow-sm';
 
 /** Narrow column for signed-in pages. */

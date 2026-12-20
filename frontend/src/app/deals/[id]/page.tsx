@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { api, Deal, money, STATUS_LABELS } from '@/lib/api';
+import { ChevronLeft } from 'lucide-react';
+import { api, Deal, money } from '@/lib/api';
 import Link from 'next/link';
 import Evidence from '@/components/Evidence';
 import Progress from '@/components/Progress';
+import StatusPill from '@/components/StatusPill';
 import { button, card, input, Notice, page, secondary, useAction, useUser } from '@/lib/ui';
 
 export default function DealPage() {
@@ -48,23 +50,39 @@ export default function DealPage() {
 
   return (
     <div className={`${page} space-y-4`}>
-      <Link href="/deals" className="text-sm underline">Back to my deals</Link>
+      <Link href="/deals" className="inline-flex items-center gap-1 text-sm font-medium text-slate-500">
+        <ChevronLeft size={18} /> My deals
+      </Link>
       <div className={`${card} space-y-4`}>
-        <p className="inline-block rounded-xl bg-accent/25 px-3 py-1 text-sm font-semibold">{STATUS_LABELS[status]}</p>
+        <StatusPill status={status} />
         <h1 className="text-2xl font-bold text-ink">{deal.title}</h1>
-        <p className="font-display text-3xl font-bold">{money(deal.amount)}</p>
+        <p className="text-4xl font-semibold tracking-tight">{money(deal.amount)}</p>
         <Progress status={status} />
-        <p className="whitespace-pre-wrap">{deal.terms}</p>
-        <dl className="grid grid-cols-2 gap-1 text-sm">
-          <dt className="text-slate-500">Buyer pays</dt><dd>{money(deal.amount)}</dd>
-          <dt className="text-slate-500">Klip fee</dt><dd>{money(deal.fee)}</dd>
-          <dt className="text-slate-500">Seller receives</dt><dd>{money(deal.seller_gets)}</dd>
-          <dt className="text-slate-500">Buyer</dt><dd className="break-all">{deal.buyer_email}</dd>
-          <dt className="text-slate-500">Seller</dt><dd className="break-all">{deal.seller_email}</dd>
+        <p className="whitespace-pre-wrap rounded-xl bg-slate-50 p-4 text-slate-700">{deal.terms}</p>
+      </div>
+
+      <div className={card}>
+        <h2 className="mb-1 text-lg font-bold">The money</h2>
+        <dl className="divide-y divide-slate-100 text-sm">
+          <div className="flex justify-between py-2.5"><dt className="text-slate-500">Buyer pays</dt><dd>{money(deal.amount)}</dd></div>
+          <div className="flex justify-between py-2.5"><dt className="text-slate-500">Klip fee</dt><dd>{money(deal.fee)}</dd></div>
+          <div className="flex justify-between py-2.5 font-semibold"><dt>Seller receives</dt><dd>{money(deal.seller_gets)}</dd></div>
+        </dl>
+        <h2 className="mb-1 mt-4 text-lg font-bold">The people</h2>
+        <dl className="divide-y divide-slate-100 text-sm">
+          {([['Buyer', deal.buyer_email, 'buyer'], ['Seller', deal.seller_email, 'seller']] as const).map(([label, email, side]) => (
+            <div key={label} className="flex items-center justify-between gap-3 py-2.5">
+              <dt className="text-slate-500">{label}</dt>
+              <dd className="flex min-w-0 items-center gap-2">
+                <span className="break-all">{email}</span>
+                {role === side && <span className="rounded-full bg-accent/10 px-2 py-0.5 text-xs font-semibold text-accent">You</span>}
+              </dd>
+            </div>
+          ))}
         </dl>
       </div>
 
-      <div className={`${card} space-y-3 border-t-4 border-accent`}>
+      <div className={`${card} space-y-3 border-l-4 border-l-accent`}>
         <h2 className="text-lg font-bold">What happens next</h2>
         {status === 'disputed' && <p className="text-sm">The money stays held while Klip reviews both sides.</p>}
         {(status === 'release_due' || status === 'refund_due') && (
@@ -92,7 +110,7 @@ export default function DealPage() {
               <input className={input} type="tel" placeholder="Your M-Pesa number, to be paid on"
                 value={phone} onChange={(e) => setPhone(e.target.value)} />
             )}
-            <button className={button} disabled={busy} onClick={() => act('accept', { phone })}>
+            <button className={`${button} w-full`} disabled={busy} onClick={() => act('accept', { phone })}>
               Accept these terms
             </button>
           </>
@@ -103,7 +121,7 @@ export default function DealPage() {
             <input className={input} type="tel" placeholder="M-Pesa number to pay from"
               value={phone} onChange={(e) => setPhone(e.target.value)} />
             <div className="flex flex-wrap gap-2">
-              <button className={button} disabled={busy || !phone} onClick={() => act('pay', { phone })}>
+              <button className={`${button} flex-1`} disabled={busy || !phone} onClick={() => act('pay', { phone })}>
                 Pay {money(deal.amount)}
               </button>
               <button className={secondary} disabled={busy} onClick={() => act('check-payment')}>
@@ -117,18 +135,18 @@ export default function DealPage() {
         )}
 
         {status === 'funded' && role === 'seller' && (
-          <button className={button} disabled={busy} onClick={() => act('deliver')}>I have delivered</button>
+          <button className={`${button} w-full`} disabled={busy} onClick={() => act('deliver')}>I have delivered</button>
         )}
 
         {canDispute && role === 'buyer' && (
-          <button className={button} disabled={busy}
+          <button className={`${button} w-full`} disabled={busy}
             onClick={() => window.confirm(`Pay ${deal.seller_email}? This cannot be undone.`) && act('release')}>
             I got what I paid for: release the money
           </button>
         )}
 
         {(status === 'pending' || status === 'accepted') && role !== 'admin' && (
-          <button className={secondary} disabled={busy}
+          <button className={`${secondary} w-full`} disabled={busy}
             onClick={() => window.confirm('Cancel this deal?') && act('cancel')}>
             Cancel deal
           </button>
@@ -145,7 +163,7 @@ export default function DealPage() {
                 Add message
               </button>
               {canDispute && (
-                <button className="rounded-lg border border-rose-300 px-4 py-2 font-medium text-rose-700 disabled:opacity-50"
+                <button className="rounded-xl border border-rose-300 px-5 py-3 font-semibold text-rose-700 transition active:scale-[0.98] disabled:opacity-50"
                   disabled={busy || text.trim().length < 10} onClick={() => act('dispute', { reason: text })}>
                   Open dispute
                 </button>
@@ -156,7 +174,7 @@ export default function DealPage() {
         <Notice error={error} message={message} />
       </div>
 
-      {deal.files && (
+      {deal.files && (deal.files.length > 0 || (role !== 'admin' && ['funded', 'delivered', 'disputed'].includes(status))) && (
         <div className={card}>
           <Evidence dealId={deal.id} photos={deal.files} onAdded={load}
             canAdd={role !== 'admin' && ['funded', 'delivered', 'disputed'].includes(status)} />
@@ -165,9 +183,10 @@ export default function DealPage() {
 
       <div className={card}>
         <h2 className="mb-3 text-lg font-bold">History</h2>
-        <ul className="space-y-3 border-l-2 border-line text-sm">
+        <ul className="ml-1.5 space-y-4 border-l-2 border-line text-sm">
           {deal.history?.map((event, i) => (
-            <li key={i} className="border-l-2 border-brand -ml-0.5 pl-4">
+            <li key={i} className="relative pl-5">
+              <span className="absolute -left-[7px] top-1.5 h-3 w-3 rounded-full border-2 border-white bg-accent" />
               <span className="whitespace-pre-wrap">{event.note}</span>
               <span className="block text-xs text-slate-500">
                 {event.actor} · {new Date(event.at).toLocaleString('en-KE')}

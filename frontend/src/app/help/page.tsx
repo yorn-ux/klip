@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ChevronDown } from 'lucide-react';
 
 export const metadata = { title: 'Help | Klip' };
 
@@ -18,11 +19,14 @@ export default function Help() {
   return (
     <div className="mx-auto max-w-2xl px-4 py-10">
       <h1 className="text-2xl font-bold">Help</h1>
-      <div className="mt-6">
+      <div className="mt-6 space-y-3">
         {TOPICS.map(([question, answer]) => (
-          <details key={question} className="border-b border-line py-4">
-            <summary className="cursor-pointer text-lg font-semibold">{question}</summary>
-            <p className="mt-2 text-slate-600">{answer}</p>
+          <details key={question} className="group rounded-2xl border border-slate-100 bg-white px-5 py-4 shadow-sm">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-semibold">
+              {question}
+              <ChevronDown size={18} className="shrink-0 text-slate-400 transition group-open:rotate-180" />
+            </summary>
+            <p className="mt-3 text-slate-600">{answer}</p>
           </details>
         ))}
       </div>

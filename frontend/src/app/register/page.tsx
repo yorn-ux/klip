@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import AuthShell from '@/components/AuthShell';
 import { api, setToken } from '@/lib/api';
-import { button, card, input, Notice, useAction } from '@/lib/ui';
+import { button, input, Notice, useAction } from '@/lib/ui';
 
 function Register() {
   const router = useRouter();
@@ -36,7 +36,7 @@ function Register() {
 
   if (step === 'code') {
     return (
-      <form onSubmit={verify} className={`${card} space-y-3`}>
+      <form onSubmit={verify} className="space-y-3">
         <h1 className="text-2xl font-bold text-ink">Check your email</h1>
         <p className="text-sm text-slate-600">Enter the 6-digit code sent to {email}.</p>
         <input className={input} inputMode="numeric" required minLength={6} maxLength={6} placeholder="Code"
@@ -56,7 +56,7 @@ function Register() {
   }
 
   return (
-    <form onSubmit={register} className={`${card} space-y-3`}>
+    <form onSubmit={register} className="space-y-3">
       <h1 className="text-2xl font-bold text-ink">Create account</h1>
       <input className={input} required minLength={2} placeholder="Full name" value={name}
         onChange={(e) => setName(e.target.value)} autoComplete="name" />
