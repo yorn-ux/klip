@@ -2,6 +2,7 @@
 import base64
 import logging
 import re
+import time
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -33,40 +34,45 @@ def _call(path: str, body: dict) -> dict:
     password = base64.b64encode(
         f"{config.MPESA_SHORTCODE}{config.MPESA_PASSKEY}{timestamp}".encode()
     ).decode()
+    _, token = base_and_token()
     try:
-        auth = httpx.get(
-            f"{base}/oauth/v1/generate?grant_type=client_credentials",
-            auth=(config.MPESA_CONSUMER_KEY, config.MPESA_CONSUMER_SECRET),
-            timeout=20,
-        )
-        auth.raise_for_status()
         response = httpx.post(
             base + path,
-            headers={"Authorization": f"Bearer {auth.json()['access_token']}"},
+            headers={"Authorization": f"Bearer {token}"},
             json={"BusinessShortCode": config.MPESA_SHORTCODE, "Password": password,
                   "Timestamp": timestamp, **body},
             timeout=30,
         )
         # Safaricom's own words explain a refusal. The body holds no keys or passwords.
         logger.info("Safaricom %s answered %s: %s", path, response.status_code, response.text[:500])
+        if response.status_code in (401, 404) and "Invalid Access Token" in response.text:
+            _token.clear()
         return response.json()
     except (httpx.HTTPError, ValueError, KeyError):
         raise HTTPException(502, "Could not reach M-Pesa. Try again.")
 
 
+_token: dict = {}  # one access token is good for about an hour: reusing it means far fewer calls
+
+
 def base_and_token() -> tuple[str, str]:
-    """Safaricom's address and a fresh access token. Raises 502 if it cannot be had."""
+    """Safaricom's address and an access token. Raises 502 if it cannot be had."""
     if not (config.MPESA_CONSUMER_KEY and config.MPESA_CONSUMER_SECRET):
         raise HTTPException(503, "M-Pesa is not set up yet.")
     host = "api" if config.MPESA_ENVIRONMENT == "production" else "sandbox"
     base = f"https://{host}.safaricom.co.ke"
+    saved = _token.get(base)
+    if saved and saved[1] > time.monotonic():
+        return base, saved[0]
     try:
         auth = httpx.get(f"{base}/oauth/v1/generate?grant_type=client_credentials",
                          auth=(config.MPESA_CONSUMER_KEY, config.MPESA_CONSUMER_SECRET), timeout=20)
         auth.raise_for_status()
-        return base, auth.json()["access_token"]
+        token = auth.json()["access_token"]
     except (httpx.HTTPError, ValueError, KeyError):
         raise HTTPException(502, "Could not reach M-Pesa. Try again.")
+    _token[base] = (token, time.monotonic() + 45 * 60)
+    return base, token
 
 
 def request_payment(phone: str, amount: int, deal_id: int) -> str:
@@ -91,11 +97,18 @@ def request_payment(phone: str, amount: int, deal_id: int) -> str:
 
 
 def payment_result(checkout_id: str) -> str:
-    """Ask Safaricom directly. Returns paid, failed or pending."""
+    """Ask Safaricom directly. Returns paid, failed, pending, or missing (Safaricom has no such prompt)."""
     if config.PAYMENTS_MODE == "test":
         return "paid"
-    result = _call("/mpesa/stkpushquery/v1/query", {"CheckoutRequestID": checkout_id})
+    try:
+        result = _call("/mpesa/stkpushquery/v1/query", {"CheckoutRequestID": checkout_id})
+    except HTTPException as error:
+        if error.status_code == 502:
+            return "pending"  # Safaricom is busy or blocked us for a moment: ask again later
+        raise
     code = result.get("ResultCode")
     if code is None:
+        if result.get("errorCode") == "500.001.1001" and "not exist" in str(result.get("errorMessage", "")).lower():
+            return "missing"
         return "pending"
     return "paid" if str(code) == "0" else "failed"
