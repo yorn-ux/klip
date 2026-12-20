@@ -265,6 +265,42 @@ check("second deal closes", c.get(P + u2, headers=buyer).json()["status"], "rele
 cfg.PAYOUTS_AUTO, cfg.PAYOUTS_MODE = False, "manual"
 check("switched off: nothing to send", post(f"/admin/deals/{f1}/send-payout", admin).status_code, 409)
 
+# payment checks cope with Safaricom's bad moments
+import app.mpesa as mpesa_mod  # noqa: E402
+from app.models import Payment, now  # noqa: E402
+bb, ss = signup("b5@ex.com"), signup("s5@ex.com")
+dd = post("/deals", bb, {"title": "Bike", "terms": "A blue bicycle with a bell", "amount": 4000, "my_role": "buyer", "other_email": "s5@ex.com"}).json()
+du = f"/deals/{dd['id']}"
+post(du + "/accept", ss, {"phone": "0112000111"})
+real = mpesa_mod.payment_result
+with SessionLocal() as s:
+    s.add(Payment(deal_id=dd["id"], checkout_id="OLD-ONE", phone="254712345678", created_at=now() - timedelta(minutes=40)))
+    s.add(Payment(deal_id=dd["id"], checkout_id="NEW-ONE", phone="254712345678"))
+    s.commit()
+answers_q = {"OLD-ONE": "missing", "NEW-ONE": "pending"}
+mpesa_mod.payment_result = lambda cid: answers_q[cid]
+r = post(du + "/check-payment", bb)
+check("still waiting says so", "Not confirmed yet" in r.json().get("message", ""), True)
+with SessionLocal() as s:
+    check("old unanswered prompt is dropped", s.query(Payment).filter_by(checkout_id="OLD-ONE").first().status, "failed")
+    check("new prompt keeps waiting", s.query(Payment).filter_by(checkout_id="NEW-ONE").first().status, "pending")
+answers_q["NEW-ONE"] = "paid"
+check("then the paid one counts", post(du + "/check-payment", bb).json()["status"], "funded")
+mpesa_mod.payment_result = real
+
+# a firewall page instead of data is treated as "try later", not as an error
+cfg.PAYMENTS_MODE = "mpesa"
+cfg.MPESA_CONSUMER_KEY, cfg.MPESA_CONSUMER_SECRET = "k", "s"
+cfg.MPESA_SHORTCODE, cfg.MPESA_PASSKEY, cfg.MPESA_CALLBACK_URL = "174379", "p", "https://x.example/api/v1/mpesa/callback"
+class Page:
+    status_code, text = 403, "<html>blocked</html>"
+    def json(self):
+        raise ValueError
+mpesa_mod._token["https://sandbox.safaricom.co.ke"] = ("t", __import__("time").monotonic() + 100)
+mpesa_mod.httpx.post = lambda *a, **k: Page()
+check("firewall page means pending", mpesa_mod.payment_result("X"), "pending")
+cfg.PAYMENTS_MODE = "test"
+
 from app import ratelimit  # noqa: E402
 ratelimit.ENABLED = True
 codes = [c.post(P + "/auth/login", json={"email": "no@ex.com", "password": "x"}).status_code for _ in range(17)]

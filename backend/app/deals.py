@@ -218,6 +218,11 @@ def confirm_payments(db: Session, deal: Deal) -> bool:
     """Check open M-Pesa prompts with Safaricom. True if the deal has been paid."""
     for payment in db.query(Payment).filter_by(deal_id=deal.id, status="pending").all():
         result = mpesa.payment_result(payment.checkout_id)
+        if result == "missing":
+            # A prompt nobody ever answered. Give it time, then stop waiting for it.
+            if payment.created_at > now() - timedelta(minutes=15):
+                continue
+            result = "failed"
         if result == "pending":
             continue
         claimed = db.execute(
@@ -266,6 +271,8 @@ def check_payment(deal_id: int, account: Account = Depends(current_account),
                   db: Session = Depends(get_db)):
     deal, role = get_deal(db, deal_id, account)
     confirm_payments(db, deal)
+    if deal.status == "accepted" and db.query(Payment).filter_by(deal_id=deal.id, status="pending").first():
+        return {"message": "Not confirmed yet. If you entered your PIN, wait a minute and press Check payment again."}
     return view(db, deal, role, account, history=True)
 
 
