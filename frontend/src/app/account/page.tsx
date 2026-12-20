@@ -4,6 +4,11 @@ import { useState } from 'react';
 import { api, setToken, User } from '@/lib/api';
 import { button, card, input, Notice, page, secondary, useAction, useUser } from '@/lib/ui';
 
+function signOut() {
+  setToken(null);
+  window.location.assign('/login');
+}
+
 function TwoStep({ user }: { user: User }) {
   const [on, setOn] = useState(user.two_step);
   const [setup, setSetup] = useState<{ secret: string; uri: string } | null>(null);
@@ -112,6 +117,7 @@ export default function Account() {
         <Notice error={error} message={message} />
         <button className={button} disabled={busy}>Change password</button>
       </form>
+      <button className={`${secondary} w-full sm:hidden`} onClick={signOut}>Sign out</button>
     </div>
   );
 }

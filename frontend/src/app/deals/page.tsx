@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Zap } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { api, Deal, money, STATUS_LABELS } from '@/lib/api';
 import Progress from '@/components/Progress';
 import { button, card, input, Notice, page, secondary, useAction, useUser } from '@/lib/ui';
@@ -28,18 +28,34 @@ const FILTERS = {
 
 const blank = { title: '', terms: '', amount: '', my_role: 'buyer', other_email: '', phone: '' };
 
-export default function Deals() {
+export default function DealsPage() {
+  return (
+    <Suspense>
+      <Deals />
+    </Suspense>
+  );
+}
+
+function Deals() {
   const router = useRouter();
+  const wantsNew = useSearchParams().get('new');
   const { user, error: userError } = useUser();
   const [deals, setDeals] = useState<Deal[] | null>(null);
-  const [open, setOpen] = useState(false);
+  const [asked, setOpen] = useState(false);
+  // The "New deal" button in the menu opens the form here
+  const open = asked || Boolean(wantsNew);
   const [form, setForm] = useState(blank);
   const [loadError, setLoadError] = useState('');
   const [showAll, setShowAll] = useState(false);
   const { busy, error, run } = useAction();
 
+  // The admin has no deals of their own
   useEffect(() => {
-    if (user) api<Deal[]>('/deals').then(setDeals).catch((e) => setLoadError(e.message));
+    if (user?.is_admin) router.replace('/admin');
+  }, [user, router]);
+
+  useEffect(() => {
+    if (user && !user.is_admin) api<Deal[]>('/deals').then(setDeals).catch((e) => setLoadError(e.message));
   }, [user]);
 
   const set = (field: keyof typeof blank) =>
@@ -58,7 +74,7 @@ export default function Deals() {
     });
   };
 
-  if (!user) return <div className={page}><Notice error={userError} /></div>;
+  if (!user || user.is_admin) return <div className={page}><Notice error={userError} /></div>;
 
   const held = (deals || []).filter((d) => HELD.includes(d.status)).reduce((sum, d) => sum + d.amount, 0);
   const shown = deals?.filter((d) => (showAll ? true : FILTERS.Open(d)));
@@ -119,7 +135,13 @@ export default function Deals() {
                 value={form.phone} onChange={set('phone')} />
             )}
             <Notice error={error} />
-            <button className={button} disabled={busy}>Create deal</button>
+            <div className="grid grid-cols-2 gap-2">
+              <button className={button} disabled={busy}>Create deal</button>
+              <button type="button" className={secondary} onClick={() => {
+                setOpen(false);
+                router.replace('/deals');
+              }}>Cancel</button>
+            </div>
             <p className="text-xs text-slate-500">
               The fee comes out of the seller&apos;s amount and is shown on the deal before anyone pays.
             </p>
@@ -159,12 +181,6 @@ export default function Deals() {
             )}
           </Link>
         ))}
-        <div className="flex flex-wrap gap-3 pb-6">
-          <button className="rounded-xl bg-accent px-5 py-3 font-medium text-white" onClick={() => setOpen(!open)}>
-            {open ? 'Close form' : 'New deal'}
-          </button>
-          {user.is_admin && <Link href="/admin" className="rounded-xl border border-line bg-white px-5 py-3 font-medium">Admin</Link>}
-        </div>
       </div>
     </>
   );

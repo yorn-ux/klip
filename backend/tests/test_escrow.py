@@ -97,6 +97,11 @@ for _ in range(5):
     c.post(P + "/auth/login", json={"email": "buyer@ex.com", "password": "wrong"})
 check("guessing gets locked", c.post(P + "/auth/login", json={"email": "buyer@ex.com", "password": "newpassword1"}).status_code, 429)
 
+# the admin cannot create deals, and nobody can start a deal with the admin
+mine = {"title": "Admin deal", "terms": "Ten characters or more", "amount": 100, "my_role": "buyer", "other_email": "seller@ex.com"}
+check("admin cannot create deals", post("/deals", admin, mine).status_code, 403)
+check("cannot start a deal with the admin", post("/deals", seller, {**mine, "other_email": "admin@ex.com"}).status_code, 400)
+
 # admin tools and hardening
 boss = {"Authorization": "Bearer " + signup("boss2@ex.com")["Authorization"].split()[1]}
 check("normal user blocked from admin", c.get(P + "/admin/overview", headers=seller).status_code, 403)

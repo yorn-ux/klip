@@ -13,7 +13,7 @@ from sqlalchemy import or_, update
 from sqlalchemy.orm import Session
 
 from app import mpesa, notify, payouts, site
-from app.config import AUTO_RELEASE_DAYS, FEE_PERCENT
+from app.config import ADMIN_EMAIL, AUTO_RELEASE_DAYS, FEE_PERCENT
 from app.db import get_db
 from app.models import Account, Deal, Event, Evidence, Payment, Payout, now
 from app.security import current_account, is_admin
@@ -140,6 +140,8 @@ def view(db: Session, deal: Deal, role: str, account: Account, history: bool = F
 
 @router.post("/deals")
 def create(body: DealIn, account: Account = Depends(current_account), db: Session = Depends(get_db)):
+    if is_admin(account):
+        raise HTTPException(403, "The Klip admin cannot create deals. Use a normal account for that.")
     if site.get(db, "deals_open") != "1":
         raise HTTPException(503, "New deals are paused for now.")
     unpaid = db.query(Deal).filter(Deal.creator_id == account.id, Deal.status.in_(("pending", "accepted")))
@@ -148,6 +150,8 @@ def create(body: DealIn, account: Account = Depends(current_account), db: Sessio
     other = body.other_email.lower()
     if other == account.email:
         raise HTTPException(400, "The other person must be someone else.")
+    if ADMIN_EMAIL and other == ADMIN_EMAIL:
+        raise HTTPException(400, "That email belongs to Klip itself. Use the other person's own email.")
     selling = body.my_role == "seller"
     if selling and not body.phone:
         raise HTTPException(400, "Add the M-Pesa number you want to be paid on.")
