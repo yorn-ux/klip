@@ -1,7 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { money, STATUS_LABELS } from '@/lib/api';
+import { Check, X } from 'lucide-react';
+import { money } from '@/lib/api';
+import StatusPill from '@/components/StatusPill';
 import { card, Notice } from '@/lib/ui';
 import { useData } from '@/lib/useData';
 
@@ -25,20 +27,22 @@ export default function AdminOverview() {
 
   return (
     <>
-      <div className={card}>
-        <p className="text-slate-500">Money you are holding</p>
-        <p className="font-display text-3xl font-bold text-accent">{money(data.held)}</p>
-        <Link href="/admin/queue" className="mt-4 inline-block rounded-xl bg-accent px-5 py-2 font-semibold text-white">
+      <section className="rounded-3xl bg-gradient-to-br from-slate-900 to-slate-700 p-6 text-white shadow-lg">
+        <p className="text-sm text-slate-300">Money you are holding</p>
+        <p className="mt-1 text-4xl font-semibold tracking-tight">{money(data.held)}</p>
+        <Link href="/admin/queue"
+          className={`mt-5 inline-block rounded-xl px-5 py-2.5 font-semibold transition active:scale-[0.98] ${
+            waiting > 0 ? 'bg-accent text-white' : 'bg-white/10 text-slate-200'}`}>
           {waiting} waiting for you
         </Link>
-      </div>
+      </section>
 
       <dl className="grid grid-cols-3 gap-3">
         {[['Users', data.users], ['Deals', data.deals], ['Fees earned', money(data.fees_earned)]].map(
           ([label, value]) => (
-            <div key={label} className={card}>
-              <dt className="text-sm text-slate-500">{label}</dt>
-              <dd className="font-display text-2xl font-bold">{value}</dd>
+            <div key={label} className={`${card} p-4`}>
+              <dt className="text-xs text-slate-500">{label}</dt>
+              <dd className="mt-1 text-xl font-semibold">{value}</dd>
             </div>
           ),
         )}
@@ -47,26 +51,34 @@ export default function AdminOverview() {
       <section className={card}>
         <h2 className="mb-3 text-lg font-bold">Deals by status</h2>
         {data.deals === 0 && <p className="text-slate-500">No deals yet.</p>}
-        {Object.entries(data.statuses).map(([status, count]) => (
-          <div key={status} className="mb-2">
-            <div className="flex justify-between text-sm">
-              <span>{STATUS_LABELS[status]}</span><span className="font-semibold">{count}</span>
+        <div className="space-y-4">
+          {Object.entries(data.statuses).map(([status, count]) => (
+            <div key={status}>
+              <div className="mb-1.5 flex items-center justify-between">
+                <StatusPill status={status} />
+                <span className="font-semibold">{count}</span>
+              </div>
+              <div className="h-1.5 rounded-full bg-line">
+                <div className="h-1.5 rounded-full bg-accent" style={{ width: `${(count / most) * 100}%` }} />
+              </div>
             </div>
-            <div className="h-2 rounded-xl bg-line">
-              <div className="h-2 rounded-xl bg-accent" style={{ width: `${(count / most) * 100}%` }} />
-            </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </section>
 
       <section className={card}>
-        <h2 className="mb-3 text-lg font-bold">System</h2>
-        {Object.entries(data.system).map(([name, on]) => (
-          <p key={name} className="flex justify-between border-b border-line py-2 text-sm last:border-0">
-            <span>{name}</span>
-            <span className={on ? 'font-semibold' : 'font-semibold text-accent'}>{on ? 'Yes' : 'No'}</span>
-          </p>
-        ))}
+        <h2 className="mb-1 text-lg font-bold">System</h2>
+        <ul className="divide-y divide-slate-100">
+          {Object.entries(data.system).map(([name, on]) => (
+            <li key={name} className="flex items-center justify-between gap-3 py-3 text-sm">
+              <span>{name}</span>
+              <span className={`flex shrink-0 items-center gap-1 font-semibold ${on ? 'text-emerald-700' : 'text-rose-700'}`}>
+                {on ? <Check size={16} /> : <X size={16} />}
+                {on ? 'Yes' : 'No'}
+              </span>
+            </li>
+          ))}
+        </ul>
       </section>
     </>
   );
