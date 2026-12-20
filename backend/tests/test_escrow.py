@@ -287,6 +287,12 @@ with SessionLocal() as s:
 answers_q["NEW-ONE"] = "paid"
 check("then the paid one counts", post(du + "/check-payment", bb).json()["status"], "funded")
 mpesa_mod.payment_result = real
+dd2 = post("/deals", bb, {"title": "Pump", "terms": "A floor pump for bicycle tyres", "amount": 500, "my_role": "buyer", "other_email": "s5@ex.com"}).json()
+post(f"/deals/{dd2['id']}/accept", ss, {"phone": "0112000111"})
+with SessionLocal() as s:
+    s.add(Payment(deal_id=dd2["id"], checkout_id="TIMED-OUT", phone="254712345678", status="failed"))
+    s.commit()
+check("failed prompt explained", "Press Pay to try again" in post(f"/deals/{dd2['id']}/check-payment", bb).json().get("message", ""), True)
 
 # a firewall page instead of data is treated as "try later", not as an error
 cfg.PAYMENTS_MODE = "mpesa"

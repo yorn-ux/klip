@@ -273,6 +273,8 @@ def check_payment(deal_id: int, account: Account = Depends(current_account),
     confirm_payments(db, deal)
     if deal.status == "accepted" and db.query(Payment).filter_by(deal_id=deal.id, status="pending").first():
         return {"message": "Not confirmed yet. If you entered your PIN, wait a minute and press Check payment again."}
+    if deal.status == "accepted" and db.query(Payment).filter_by(deal_id=deal.id, status="failed").first():
+        return {"message": "The last payment prompt failed, was cancelled or timed out. No money was taken. Press Pay to try again."}
     return view(db, deal, role, account, history=True)
 
 
