@@ -43,8 +43,3 @@ h1, h2, h3 {
   html { scroll-behavior: auto; }
   .coin { animation: none; left: 50%; }
 }
-
-/* Space for the phone's bottom bar while signed in */
-@media (max-width: 639px) {
-  body.has-tabbar { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
-}
